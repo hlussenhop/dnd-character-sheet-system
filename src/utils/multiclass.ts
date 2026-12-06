@@ -8,9 +8,10 @@
  */
 
 import type { AbilityName, Character, CharacterClassEntry, Class, Edition, SkillName } from '../types/dnd';
-import { getHitDieForClass, getSpellsForClass, loadClasses, type AppSpell } from '../services/dataService';
+import { getHitDieForClass, getSpellsForClass, loadClasses, SPELLS_KNOWN_BY_CLASS, type AppSpell } from '../services/dataService';
 import { SPELL_SLOTS_BY_CLASS } from '../data/spellSlots';
 import { normalizeSpellSlots } from './spellSlotUtils';
+import { cantripsKnownForCreation, getMaxSpellLevel } from './spellUtils';
 import { asList, asNumberList } from './normalizeCharacter';
 
 export const MULTICLASS_MIN_SCORE = 13;
@@ -292,8 +293,9 @@ const emptySlots = () => new Array(10).fill(0) as number[];
 
 /**
  * Slot maxima for a multiclass character (index 1 = 1st level). One slot-casting class uses its
- * own table; two or more use the multiclass spellcaster table. Warlock Pact Magic slots are
- * added on top. Returns null for single-class characters, whose slots come from their class table.
+ * own table; two or more use the multiclass spellcaster table. Warlock Pact Magic is kept apart
+ * (see pactMagicSlots) because it comes back on a short rest. Returns null for single-class
+ * characters, whose slots come from their class table.
  */
 export function multiclassSpellSlots(character: Character): number[] | null {
   const entries = getClassEntries(character);
@@ -317,13 +319,27 @@ export function multiclassSpellSlots(character: Character): number[] | null {
     ));
     slots = normalizeSpellSlots('wizard', FULL_CASTER_TABLE[casterLevel]);
   }
-
-  const warlock = entries.find(entry => casterProgression(entry, character.edition) === 'pact');
-  if (warlock) {
-    const pact = normalizeSpellSlots('warlock', SPELL_SLOTS_BY_CLASS.warlock?.[warlock.level]);
-    slots = slots.map((count, level) => count + (pact[level] ?? 0));
-  }
   return slots;
+}
+
+/**
+ * A multiclass warlock's Pact Magic slots, tracked apart from the shared slots. Null for
+ * single-class characters: a lone warlock's pact slots are its `spellSlots`.
+ */
+export function pactMagicSlots(character: Character): { level: number; count: number } | null {
+  const entries = getClassEntries(character);
+  if (entries.length < 2) return null;
+  const warlock = entries.find(entry => casterProgression(entry, character.edition) === 'pact');
+  if (!warlock) return null;
+  const pact = normalizeSpellSlots('warlock', SPELL_SLOTS_BY_CLASS.warlock?.[warlock.level]);
+  const level = pact.findIndex((count, index) => index > 0 && count > 0);
+  return level > 0 ? { level, count: pact[level] } : null;
+}
+
+/** Whether every spell slot the character has comes back on a short rest (a single-class warlock). */
+export function slotsRecoverOnShortRest(character: Character): boolean {
+  const entries = getClassEntries(character);
+  return entries.length === 1 && casterProgression(entries[0], character.edition) === 'pact';
 }
 
 /** Whether a class casts spells at the given class level (Paladin and Ranger start at 2 in the class data). */
@@ -392,12 +408,215 @@ export function preparedCasterClass(character: Character): { classSlug: string; 
   };
 }
 
-/** Spells the Prepare dialog offers: the preparing class's list, with that class's subclass extras. */
+/** One class the character casts spells through, seen at its own class level. */
+export interface CastingClass {
+  classSlug: string;
+  className: string;
+  classLevel: number;
+  ability: 'INT' | 'WIS' | 'CHA';
+  mode: CastingType;
+  subclass: string | null;
+}
+
+/** Every casting class. Multiclass characters list each one; others have their starting class. */
+export function castingClasses(character: Character): CastingClass[] {
+  if (!character.spellcasting) return [];
+  const entries = getClassEntries(character);
+  const stats = classCastingStats(character);
+  if (stats.length > 0) {
+    return stats.map(item => ({
+      classSlug: item.classSlug,
+      className: item.className,
+      classLevel: item.classLevel,
+      ability: item.ability,
+      mode: item.spellcastingType,
+      subclass: entries.find(entry => entry.classSlug === item.classSlug)?.subclass ?? null,
+    }));
+  }
+  const slug = primaryClassSlug(character);
+  return [{
+    classSlug: slug,
+    className: character.class,
+    classLevel: classLevelOf(character, slug) || character.level,
+    ability: character.spellcasting.ability,
+    mode: character.spellcasting.spellcastingType,
+    subclass: character.subclass ?? null,
+  }];
+}
+
+// Eldritch Knight and Arcane Trickster, by class level.
+const THIRD_CASTER_SPELLS_KNOWN = [0, 0, 0, 3, 4, 4, 4, 5, 6, 6, 7, 8, 8, 9, 10, 10, 11, 11, 11, 12, 13];
+const THIRD_CASTER_CANTRIPS: Record<string, [number, number]> = { fighter: [2, 3], rogue: [3, 4] };
+
+const isThirdCaster = (cast: Pick<CastingClass, 'classSlug' | 'subclass'>, edition: Edition) =>
+  casterProgression(cast, edition) === 'third';
+
+/** Highest spell level this class can learn or prepare, from its own table at its class level. */
+function classMaxSpellLevel(cast: CastingClass, edition: Edition): number {
+  if (isThirdCaster(cast, edition)) {
+    const slots = normalizeSpellSlots('wizard', FULL_CASTER_TABLE[Math.ceil(cast.classLevel / 3)]);
+    return Math.max(0, ...slots.map((count, level) => (count > 0 ? level : 0)));
+  }
+  return getMaxSpellLevel(cast.classSlug, cast.classLevel);
+}
+
+function classCantripLimit(cast: CastingClass, character: Character): number {
+  if (isThirdCaster(cast, character.edition)) {
+    const [low, high] = THIRD_CASTER_CANTRIPS[cast.classSlug] ?? [0, 0];
+    return cast.classLevel >= 10 ? high : cast.classLevel >= 3 ? low : 0;
+  }
+  return cantripsKnownForCreation(cast.classSlug, cast.classLevel, {
+    edition: character.edition,
+    divineOrder: character.divineOrder,
+    primalOrder: character.primalOrder,
+  });
+}
+
+/** Spells a prepared caster can have ready: ability modifier plus class level (half for 2014 paladin and artificer). */
+export function preparedSpellLimit(classSlug: string, classLevel: number, modifier: number, edition: Edition): number {
+  const halfLevel = edition === '2014' && (classSlug === 'paladin' || classSlug === 'artificer');
+  return Math.max(1, modifier + (halfLevel ? Math.floor(classLevel / 2) : classLevel));
+}
+
+function classSpellLimit(cast: CastingClass, character: Character, maxLevel: number): number {
+  if (maxLevel <= 0) return 0;
+  if (isThirdCaster(cast, character.edition)) return THIRD_CASTER_SPELLS_KNOWN[cast.classLevel] ?? 0;
+  if (cast.mode === 'known') {
+    const known = (SPELLS_KNOWN_BY_CLASS as Record<string, Record<string, number>>)[cast.classSlug]?.[String(cast.classLevel)];
+    return typeof known === 'number' ? known : 0;
+  }
+  const modifier = character.abilities?.[cast.ability]?.modifier ?? 0;
+  return preparedSpellLimit(cast.classSlug, cast.classLevel, modifier, character.edition);
+}
+
+/** The class's spell list. Third casters use the wizard list. */
+function classSpellPool(cast: CastingClass, character: Character): AppSpell[] {
+  const listSlug = isThirdCaster(cast, character.edition) ? 'wizard' : cast.classSlug;
+  return getSpellsForClass(listSlug, character.edition, character.background, cast.subclass || undefined);
+}
+
+/** Leveled spells the preparing class can cast right now, from its class list. */
 export function preparableSpells(character: Character): AppSpell[] {
-  const preparer = preparedCasterClass(character);
-  const view = preparer ? projectCharacterForClass(character, preparer.classSlug) : character;
-  const className = isMulticlassed(character) ? view.class : character.class;
-  return getSpellsForClass(className, character.edition, character.background, view.subclass || undefined);
+  const classes = castingClasses(character);
+  const cast = classes.find(item => item.mode === 'prepared') ?? classes.find(item => item.mode === 'wizard') ?? classes[0];
+  if (!cast) return [];
+  const maxLevel = classMaxSpellLevel(cast, character.edition);
+  return classSpellPool(cast, character).filter(spell => spell.level > 0 && spell.level <= maxLevel);
+}
+
+export interface CharacterSpellChoices {
+  classSlug: string;
+  className: string;
+  classLevel: number;
+  mode: CastingType;
+  cantrips: AppSpell[];
+  spells: AppSpell[];
+  selectedCantrips: string[];
+  selectedSpells: string[];
+  cantripLimit: number;
+  spellLimit: number;
+  /** An empty wizard spellbook should store the chosen spells in the book as well as the prepared list. */
+  fillSpellbook: boolean;
+}
+
+type ClassSpellRecord = NonNullable<NonNullable<Character['spellcasting']>['classSpells']>[string];
+
+/** The flat list a casting class's leveled picks are stored in. */
+const spellListKey = (mode: CastingType): 'spellsKnown' | 'preparedSpells' =>
+  mode === 'known' ? 'spellsKnown' : 'preparedSpells';
+
+function choicesForClass(character: Character, cast: CastingClass): CharacterSpellChoices | null {
+  const casting = character.spellcasting;
+  if (!casting) return null;
+
+  const pool = classSpellPool(cast, character);
+  const maxLevel = classMaxSpellLevel(cast, character.edition);
+  const cantripLimit = classCantripLimit(cast, character);
+  const spellLimit = classSpellLimit(cast, character, maxLevel);
+  const mode: CastingType = isThirdCaster(cast, character.edition) ? 'known' : cast.mode;
+
+  const book = asList<string>(casting.spellbook);
+  const castable = pool.filter(spell => spell.level > 0 && spell.level <= maxLevel);
+  const fromBook = mode === 'wizard' && book.length > 0 ? castable.filter(spell => book.includes(spell.slug)) : [];
+  const fillSpellbook = mode === 'wizard' && fromBook.length === 0;
+  const spells = spellLimit > 0 ? (fromBook.length > 0 ? fromBook : castable) : [];
+  const cantrips = cantripLimit > 0 ? pool.filter(spell => spell.level === 0) : [];
+  if (cantrips.length === 0 && spells.length === 0) return null;
+
+  const cantripSlugs = new Set(cantrips.map(spell => spell.slug));
+  const spellSlugs = new Set(spells.map(spell => spell.slug));
+  const record: ClassSpellRecord | undefined = casting.classSpells?.[cast.classSlug];
+  const storedCantrips = record ? record.cantrips : asList<string>(casting.cantripsKnown);
+  const storedSpells = record ? record.spells : asList<string>(casting[spellListKey(mode)]);
+
+  return {
+    classSlug: cast.classSlug,
+    className: cast.className,
+    classLevel: cast.classLevel,
+    mode,
+    cantrips,
+    spells,
+    selectedCantrips: storedCantrips.filter(slug => cantripSlugs.has(slug)),
+    selectedSpells: storedSpells.filter(slug => spellSlugs.has(slug)),
+    cantripLimit,
+    spellLimit,
+    fillSpellbook,
+  };
+}
+
+/** What the sheet spell picker offers for one casting class (the first by default), or null when it has nothing to choose. */
+export function characterSpellChoices(character: Character, classSlug?: string): CharacterSpellChoices | null {
+  const classes = castingClasses(character);
+  const cast = classSlug ? classes.find(item => item.classSlug === classSlug) : classes[0];
+  return cast ? choicesForClass(character, cast) : null;
+}
+
+/** Spell picker options for every casting class that has something to choose. */
+export function spellChoiceOptions(character: Character): CharacterSpellChoices[] {
+  return castingClasses(character)
+    .map(cast => choicesForClass(character, cast))
+    .filter((choices): choices is CharacterSpellChoices => choices !== null);
+}
+
+/**
+ * Save one class's picks. The class's previous picks leave the shared lists and the new ones join
+ * them; spells another casting class still claims stay.
+ */
+export function applySpellChoices(
+  character: Character,
+  choices: CharacterSpellChoices,
+  selection: { cantrips: string[]; spells: string[] },
+): Character {
+  const casting = character.spellcasting;
+  if (!casting) return character;
+
+  const otherClaims = Object.entries(casting.classSpells ?? {})
+    .filter(([slug]) => slug !== choices.classSlug)
+    .flatMap(([, record]) => [...record.cantrips, ...record.spells]);
+  const keep = new Set(otherClaims);
+  const swap = (list: string[] | undefined, previous: string[], next: string[]) => [
+    ...new Set([
+      ...asList<string>(list).filter(slug => keep.has(slug) || !previous.includes(slug)),
+      ...next,
+    ]),
+  ];
+
+  const updated: NonNullable<Character['spellcasting']> = { ...casting };
+  if (choices.cantripLimit > 0) {
+    updated.cantripsKnown = swap(casting.cantripsKnown, choices.selectedCantrips, selection.cantrips);
+  }
+  const key = spellListKey(choices.mode);
+  updated[key] = swap(casting[key], choices.selectedSpells, selection.spells);
+  if (choices.fillSpellbook) {
+    updated.spellbook = swap(casting.spellbook, choices.selectedSpells, selection.spells);
+  }
+  if (isMulticlassed(character)) {
+    updated.classSpells = {
+      ...casting.classSpells,
+      [choices.classSlug]: { cantrips: selection.cantrips, spells: selection.spells },
+    };
+  }
+  return { ...character, spellcasting: updated };
 }
 
 // ---------------------------------------------------------------------------
@@ -519,11 +738,16 @@ export function removeMulticlassLevel(character: Character): { character: Charac
       ? multiclassSpellSlots(updated) ?? emptySlots()
       : normalizeSpellSlots(remaining[0].classSlug, SPELL_SLOTS_BY_CLASS[remaining[0].classSlug]?.[remaining[0].level]);
     const used = asNumberList(updated.spellcasting.usedSpellSlots);
+    const pact = pactMagicSlots(updated);
+    const usedPact = updated.spellcasting.usedPactSlots ?? 0;
+    const casting = { ...updated.spellcasting };
+    delete casting.usedPactSlots;
     updated.spellcasting = {
-      ...updated.spellcasting,
+      ...casting,
       classCasting: remaining.length > 1 && classCasting.length > 0 ? classCasting : undefined,
       spellSlots: slots,
       usedSpellSlots: slots.map((max, level) => Math.min(used[level] ?? 0, max)),
+      ...(pact ? { usedPactSlots: Math.min(usedPact, pact.count) } : {}),
     };
   }
 

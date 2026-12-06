@@ -9,6 +9,8 @@ import {
   magicItemSummary,
   removeMagicItem,
   setMagicAttunement,
+  setGearAttunement,
+  withMagicAcChange,
 } from './magicItemInventory'
 
 const character = (patch: Partial<Character> = {}): Character => ({
@@ -55,6 +57,28 @@ describe('magic item inventory', () => {
     expect(setMagicAttunement(full, 'd', true, false).error).toMatch(/does not require/)
     const freed = setMagicAttunement(full, 'a', false, true).character
     expect(setMagicAttunement(freed, 'd', true, true).character.inventory?.find(item => item.magicItemSlug === 'd')?.attuned).toBe(true)
+  })
+
+  it('attunes a weapon only when its settings require it, sharing the slot cap', () => {
+    const bow: EquippedItem = { equipmentSlug: 'longbow', quantity: 1, equipped: true, weaponCustom: { requiresAttunement: true, magicBonus: 1 } }
+    const plain: EquippedItem = { equipmentSlug: 'club', quantity: 1, equipped: false }
+    const sheet = character({ inventory: [row('a', true), row('b', true), bow, plain] })
+    expect(setGearAttunement(sheet, 'club', true).error).toMatch(/does not require/)
+    const attuned = setGearAttunement(sheet, 'longbow', true).character
+    expect(attuned.inventory?.find(item => item.equipmentSlug === 'longbow')?.attuned).toBe(true)
+    expect(setMagicAttunement({ ...attuned, inventory: [...(attuned.inventory ?? []), row('c')] }, 'c', true, true).error)
+      .toMatch(/Already attuned to 3/)
+    expect(setGearAttunement(attuned, 'longbow', false).character.inventory?.find(item => item.equipmentSlug === 'longbow')?.attuned)
+      .toBe(false)
+  })
+
+  it('moves the stored armor class by the attuned AC bonus that turned on or off', () => {
+    const index = [{ slug: 'ring-of-protection', attunement: true, bonusAc: 1 }]
+    const before = character({ armorClass: 16, inventory: [row('ring-of-protection')] })
+    const on = withMagicAcChange(before, setMagicAttunement(before, 'ring-of-protection', true, true).character, index)
+    expect(on.armorClass).toBe(17)
+    const off = withMagicAcChange(on, setMagicAttunement(on, 'ring-of-protection', false, true).character, index)
+    expect(off.armorClass).toBe(16)
   })
 
   it('adds an attuned AC bonus on top of armor class', () => {

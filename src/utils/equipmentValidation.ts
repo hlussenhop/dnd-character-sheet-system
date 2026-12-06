@@ -1,7 +1,5 @@
 import { Character, Equipment } from '../types/dnd';
-import { loadEquipment } from '../services/dataService';
-
-const EQUIPMENT_DATABASE: Equipment[] = loadEquipment();
+import { equipmentForSlug } from './customItems';
 
 export interface EquipmentValidationResult {
   canEquip: boolean;
@@ -31,7 +29,7 @@ export const canEquipItem = (character: Character, equipment: Equipment): Equipm
   if (equipment.equipment_category === 'Armor' && equipment.armor_category !== 'Shield') {
     // Can't equip multiple armor types
     if (character.equippedArmor) {
-      const currentArmor = EQUIPMENT_DATABASE.find(eq => eq.slug === character.equippedArmor);
+      const currentArmor = equipmentForSlug(character, character.equippedArmor);
       if (currentArmor && currentArmor.armor_category !== equipment.armor_category) {
         result.canEquip = false;
         result.reason = `Cannot equip ${equipment.armor_category} armor while wearing ${currentArmor.armor_category} armor`;
@@ -58,7 +56,7 @@ export const canEquipItem = (character: Character, equipment: Equipment): Equipm
     const equippedWeapons = character.equippedWeapons || [];
     // Check if any equipped weapon requires two hands
     for (const weaponSlug of equippedWeapons) {
-      const weapon = EQUIPMENT_DATABASE.find(eq => eq.slug === weaponSlug);
+      const weapon = equipmentForSlug(character, weaponSlug);
       if (weapon?.properties?.some(prop => prop.name === 'Two-Handed')) {
         result.canEquip = false;
         result.reason = 'Cannot use shield with two-handed weapons';
@@ -71,19 +69,13 @@ export const canEquipItem = (character: Character, equipment: Equipment): Equipm
   // Check if weapon requires two hands and we have a shield equipped
   if (equipment.equipment_category === 'Weapon' && equipment.properties?.some(prop => prop.name === 'Two-Handed')) {
     const equippedWeapons = character.equippedWeapons || [];
-    const hasShield = equippedWeapons.some(slug => {
-      const item = EQUIPMENT_DATABASE.find(eq => eq.slug === slug);
-      return item?.armor_category === 'Shield';
-    });
+    const hasShield = equippedWeapons.some(slug => equipmentForSlug(character, slug)?.armor_category === 'Shield');
 
     if (hasShield) {
       result.canEquip = false;
       result.reason = 'Two-handed weapons cannot be used with shields';
       // Find the shield and add it to conflicts
-      const shieldSlug = equippedWeapons.find(slug => {
-        const item = EQUIPMENT_DATABASE.find(eq => eq.slug === slug);
-        return item?.armor_category === 'Shield';
-      });
+      const shieldSlug = equippedWeapons.find(slug => equipmentForSlug(character, slug)?.armor_category === 'Shield');
       if (shieldSlug) {
         result.conflicts?.push(shieldSlug);
       }

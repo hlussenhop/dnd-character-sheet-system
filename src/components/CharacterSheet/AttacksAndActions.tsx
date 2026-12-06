@@ -1,10 +1,13 @@
 import React from 'react';
 import { Character, Equipment } from '../../types/dnd';
-import { loadEquipment, COMBAT_ACTIONS } from '../../services/dataService';
+import { COMBAT_ACTIONS } from '../../services/dataService';
+import { equipmentForSlug } from '../../utils/customItems';
 import { DiceRoll } from '../../services/diceService';
 import { consumeResource, getResourceUses } from '../../utils/resourceUtils';
 import { TacticalSection } from './TacticalSection';
-import { classLevelOf, getClassEntries } from '../../utils/multiclass';
+import { classCastingStats, classLevelOf, getClassEntries } from '../../utils/multiclass';
+import { formatModifier } from '../../utils/formatters';
+import { weaponAttackBonus, weaponDamageNotation, weaponDamageText, weaponDamageType, weaponDisplayName } from '../../utils/weaponAttack';
 
 type CustomRoll = DiceRoll & {
   description: string;
@@ -40,47 +43,6 @@ interface AttacksAndActionsProps {
   layoutMode?: 'paper-sheet' | 'classic-dnd' | 'modern';
 }
 
-// Helper function to calculate attack bonus for a weapon
-const calculateAttackBonus = (character: Character, weapon: Equipment): number => {
-  const isFinesse = weapon.properties?.some(prop => prop.name === 'Finesse');
-  const isRanged = weapon.weapon_range === 'Ranged';
-
-  // Determine ability modifier
-  let abilityMod = 0;
-  if (isRanged || (isFinesse && character.abilities.DEX.modifier > character.abilities.STR.modifier)) {
-    abilityMod = character.abilities.DEX.modifier;
-  } else {
-    abilityMod = character.abilities.STR.modifier;
-  }
-
-  // Add proficiency bonus if proficient
-  const isProficient = character.proficiencies?.weapons?.some(w =>
-    w.toLowerCase().includes(weapon.name.toLowerCase()) ||
-    weapon.weapon_category?.toLowerCase() === w.toLowerCase()
-  );
-
-  return abilityMod + (isProficient ? character.proficiencyBonus : 0);
-};
-
-// Helper function to get weapon damage
-const getWeaponDamage = (weapon: Equipment, character: Character): string => {
-  if (!weapon.damage) return '0';
-
-  const isFinesse = weapon.properties?.some(prop => prop.name === 'Finesse');
-  const isRanged = weapon.weapon_range === 'Ranged';
-
-  // Determine ability modifier for damage
-  let abilityMod = 0;
-  if (isRanged || (isFinesse && character.abilities.DEX.modifier > character.abilities.STR.modifier)) {
-    abilityMod = character.abilities.DEX.modifier;
-  } else {
-    abilityMod = character.abilities.STR.modifier;
-  }
-
-  const sign = abilityMod >= 0 ? '+' : '';
-  return `${weapon.damage.damage_dice}${sign}${abilityMod}`;
-};
-
 export const AttacksAndActions: React.FC<AttacksAndActionsProps> = ({
   character,
   setRollResult: _setRollResult,
@@ -88,13 +50,12 @@ export const AttacksAndActions: React.FC<AttacksAndActionsProps> = ({
   onUpdateCharacter,
   layoutMode = 'modern',
 }) => {
-  const allEquipment = loadEquipment();
   const fighterLevel = classLevelOf(character, 'fighter');
 
-  // Get equipped weapons
-  const equippedWeapons = character.equippedWeapons?.map(slug =>
-    allEquipment.find(eq => eq.slug === slug)
-  ).filter(Boolean) as Equipment[] || [];
+  // Get equipped weapons, including player-made weapons
+  const equippedWeapons = (character.equippedWeapons ?? [])
+    .map(slug => equipmentForSlug(character, slug))
+    .filter((item): item is Equipment => Boolean(item));
 
   // Check for Extra Attack feature (Fighter, etc.)
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
@@ -122,11 +83,11 @@ export const AttacksAndActions: React.FC<AttacksAndActionsProps> = ({
   };
 
   const handleWeaponAttack = (weapon: Equipment, isExtraAttack = false, isOffHand = false) => {
-    const attackBonus = calculateAttackBonus(character, weapon);
+    const attackBonus = weaponAttackBonus(character, weapon);
     const attackRoll = `1d20${attackBonus >= 0 ? '+' : ''}${attackBonus}`;
-    const damageRoll = getWeaponDamage(weapon, character);
+    const damageRoll = weaponDamageNotation(character, weapon);
 
-    const rollText = `${isExtraAttack ? 'Extra Attack: ' : ''}${isOffHand ? 'Off-hand: ' : ''}${weapon.name} Attack`;
+    const rollText = `${isExtraAttack ? 'Extra Attack: ' : ''}${isOffHand ? 'Off-hand: ' : ''}${weaponDisplayName(character, weapon)} Attack`;
 
     // Create the roll object for the dice system
     const roll: CustomRoll = {
@@ -135,7 +96,7 @@ export const AttacksAndActions: React.FC<AttacksAndActionsProps> = ({
       type: 'attack' as const,
       description: rollText,
       damageNotation: damageRoll,
-      damageType: weapon.damage?.damage_type || 'slashing',
+      damageType: weaponDamageType(character, weapon),
       label: rollText,
       diceResults: [],
       modifier: attackBonus,
@@ -146,18 +107,24 @@ export const AttacksAndActions: React.FC<AttacksAndActionsProps> = ({
     onDiceRoll(roll);
   };
 
-  const handleSpellAttack = () => {
-    if (!character.spellcasting) return;
+  // Multiclass casters attack and set save DCs with each class's own ability.
+  const castingStats = classCastingStats(character);
+  const spellProfiles = character.spellcasting
+    ? castingStats.length > 1
+      ? castingStats.map(item => ({ id: item.classSlug, label: `${item.className} Spell Attack`, attack: item.spellAttackBonus, dc: item.spellSaveDC, className: item.className }))
+      : [{ id: 'spell', label: 'Spell Attack', attack: character.spellcasting.spellAttackBonus, dc: character.spellcasting.spellSaveDC, className: '' }]
+    : [];
 
-    const attackBonus = character.spellcasting.spellAttackBonus;
+  const handleSpellAttack = (profile: { label: string; attack: number }) => {
+    const attackBonus = profile.attack;
     const attackRoll = `1d20${attackBonus >= 0 ? '+' : ''}${attackBonus}`;
 
     const roll: CustomRoll = {
       id: `spell-attack-${crypto.randomUUID()}`,
       notation: attackRoll,
       type: 'complex' as const,
-      description: 'Spell Attack',
-      label: 'Spell Attack',
+      description: profile.label,
+      label: profile.label,
       diceResults: [],
       modifier: attackBonus,
       total: attackBonus,
@@ -349,9 +316,9 @@ export const AttacksAndActions: React.FC<AttacksAndActionsProps> = ({
     equippedWeapons.forEach(weapon => {
       actions.offense.push({
         id: `weapon-${weapon.slug}`,
-        name: weapon.name,
+        name: weaponDisplayName(character, weapon),
         type: 'weapon-attack',
-        description: `${weapon.damage?.damage_dice || '1d4'} ${weapon.damage?.damage_type || 'damage'}`,
+        description: `${formatModifier(weaponAttackBonus(character, weapon))} to hit • ${weaponDamageText(character, weapon)}`,
         actionCost: 'Action',
         hasButton: true,
         buttonText: 'Attack',
@@ -359,17 +326,51 @@ export const AttacksAndActions: React.FC<AttacksAndActionsProps> = ({
       });
     });
 
+    const unarmedBonus = character.abilities.STR.modifier + character.proficiencyBonus;
+    const meleeWeapons = equippedWeapons.filter(weapon => weapon.weapon_range !== 'Ranged');
+    const meleeBonus = meleeWeapons.length > 0
+      ? Math.max(...meleeWeapons.map(weapon => weaponAttackBonus(character, weapon)))
+      : unarmedBonus;
+    const actionCostOf = (economy: string): TacticalAction['actionCost'] => {
+      if (economy === 'bonus_action') return 'Bonus Action';
+      if (economy === 'reaction') return 'Reaction';
+      if (economy === 'free') return 'Free';
+      return 'Action';
+    };
+    const attackBonusFor = (slug: string): number => {
+      if (slug === 'flurry-of-blows') return unarmedBonus;
+      if (slug === 'offhand-attack') return weaponAttackBonus(character, equippedWeapons[1] ?? equippedWeapons[0]);
+      return meleeBonus;
+    };
+
     // Add unarmed strike
     actions.offense.push({
       id: 'unarmed-strike',
       name: 'Unarmed Strike',
       type: 'unarmed-attack',
-      description: `+${character.abilities.STR.modifier + character.proficiencyBonus} to hit • 1${character.abilities.STR.modifier >= 0 ? '+' : ''}${character.abilities.STR.modifier} bludgeoning`,
+      description: `${formatModifier(unarmedBonus)} to hit • 1${formatModifier(character.abilities.STR.modifier)} bludgeoning`,
       actionCost: 'Action',
       hasButton: true,
       buttonText: 'Attack',
       category: 'offense'
     });
+
+    // Other attack rolls: opportunity attacks, the off-hand attack, and class attacks such as Flurry of Blows.
+    [...COMBAT_ACTIONS.bonusActions, ...COMBAT_ACTIONS.reactions, ...classActions]
+      .filter(action => action.rollType === 'attack')
+      .filter(action => action.slug !== 'offhand-attack' || equippedWeapons.length > 1)
+      .forEach(action => {
+        actions.offense.push({
+          id: action.slug,
+          name: action.name,
+          type: action.slug === 'flurry-of-blows' ? 'unarmed-attack' : 'weapon-attack',
+          description: `${formatModifier(attackBonusFor(action.slug))} to hit • ${action.summary}`,
+          actionCost: actionCostOf(action.actionEconomy),
+          hasButton: true,
+          buttonText: 'Attack',
+          category: 'offense'
+        });
+      });
 
     // Add grapple and shove
     const grappleAction = COMBAT_ACTIONS.standardActions.find(a => a.slug === 'grapple');
@@ -542,8 +543,15 @@ export const AttacksAndActions: React.FC<AttacksAndActionsProps> = ({
       const weaponSlug = actionId.replace('weapon-', '');
       const weapon = equippedWeapons.find(w => w.slug === weaponSlug);
       if (weapon) handleWeaponAttack(weapon);
-    } else if (actionId === 'unarmed-strike') {
+    } else if (actionId === 'unarmed-strike' || actionId === 'flurry-of-blows') {
       handleUnarmedStrike();
+    } else if (actionId === 'offhand-attack') {
+      const offhand = equippedWeapons[1];
+      if (offhand) handleWeaponAttack(offhand, false, true);
+    } else if (actionId === 'opportunity-attack' || actionId === 'frenzy') {
+      const melee = equippedWeapons.find(weapon => weapon.weapon_range !== 'Ranged');
+      if (melee) handleWeaponAttack(melee);
+      else handleUnarmedStrike();
     } else if (actionId === 'second-wind') {
       // Handle Second Wind healing
       const healingRoll = `1d10+${fighterLevel}`;
@@ -589,29 +597,30 @@ export const AttacksAndActions: React.FC<AttacksAndActionsProps> = ({
         <TacticalSection
           title="Spellcasting"
           theme="purple"
-          actions={[
+          actions={spellProfiles.flatMap((profile): TacticalAction[] => [
             {
-              id: 'spell-attack',
-              name: 'Spell Attack',
+              id: `spell-attack:${profile.id}`,
+              name: profile.label,
               type: 'spell-attack',
-              description: `+${character.spellcasting.spellAttackBonus} to hit`,
+              description: `${formatModifier(profile.attack)} to hit`,
               actionCost: 'Action',
               hasButton: true,
               buttonText: 'Roll Attack',
               category: 'offense'
             },
             {
-              id: 'spell-save-dc',
-              name: 'Spell Save DC',
+              id: `spell-save-dc:${profile.id}`,
+              name: profile.className ? `${profile.className} Spell Save DC` : 'Spell Save DC',
               type: 'spell-attack',
-              description: `DC ${character.spellcasting.spellSaveDC} for enemy saves`,
+              description: `DC ${profile.dc} for enemy saves`,
               actionCost: 'Action',
               hasButton: false,
               category: 'offense'
             }
-          ]}
+          ])}
           onAction={(actionId) => {
-            if (actionId === 'spell-attack') handleSpellAttack();
+            const profile = spellProfiles.find(item => `spell-attack:${item.id}` === actionId);
+            if (profile) handleSpellAttack(profile);
           }}
           layoutMode={layoutMode}
         />

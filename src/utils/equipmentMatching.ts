@@ -6,7 +6,7 @@
  */
 
 import { loadEquipment } from '../services/dataService';
-import type { Equipment } from '../types/dnd';
+import type { Edition, Equipment, EquippedItem } from '../types/dnd';
 import { log } from './logger';
 
 // Lazy-loaded equipment database cache
@@ -230,12 +230,22 @@ const MATCHING_STRATEGIES: EquipmentMatchStrategy[] = [
  * // Returns: null
  * ```
  */
-export function findEquipmentByName(itemName: string): Equipment | null {
+/** A pack should be the edition the character is using, when that printing exists. */
+function packForEdition(found: Equipment, edition?: Edition): Equipment {
+  if (!edition || !/pack$/i.test(found.name.trim())) return found;
+  const year = edition === '2024' ? 2024 : 2014;
+  const sameYear = getEquipmentDatabase().filter(
+    eq => eq.name.toLowerCase() === found.name.toLowerCase() && eq.year === year,
+  );
+  return sameYear.find(eq => eq.contents && eq.contents.length > 0) ?? sameYear[0] ?? found;
+}
+
+export function findEquipmentByName(itemName: string, edition?: Edition): Equipment | null {
   // Try each matching strategy in order
   for (const strategy of MATCHING_STRATEGIES) {
     const result = strategy.match(itemName);
     if (result) {
-      return result;
+      return packForEdition(result, edition);
     }
   }
 
@@ -287,9 +297,10 @@ export interface InventoryAddResult {
  */
 export function addItemToInventoryByName(
   itemName: string,
-  quantity: number = 1
+  quantity: number = 1,
+  edition?: Edition,
 ): InventoryAddResult[] {
-  const foundEquipment = findEquipmentByName(itemName);
+  const foundEquipment = findEquipmentByName(itemName, edition);
 
   if (!foundEquipment) {
     // Create placeholder for unknown item
@@ -323,4 +334,124 @@ export function addItemToInventoryByName(
     isUnknown: false,
     expandedFromPack: false
   }];
+}
+
+export interface PackContentLine {
+  name: string;
+  quantity: number;
+  slug?: string;
+}
+
+/**
+ * Grant one chosen starting item. A pack with saved contents uses that list
+ * instead of the printed kit.
+ */
+export function grantChoiceItem(
+  item: { name: string; quantity: number; contents?: PackContentLine[] },
+  edition?: Edition,
+): InventoryAddResult[] {
+  if (!item.contents) return addItemToInventoryByName(item.name, item.quantity, edition);
+  return item.contents.flatMap(line => {
+    const quantity = line.quantity * (item.quantity || 1);
+    if (quantity <= 0) return [];
+    if (line.slug) {
+      return [{
+        success: true,
+        equipmentSlug: line.slug,
+        quantity,
+        isUnknown: false,
+        expandedFromPack: true,
+      }];
+    }
+    return addItemToInventoryByName(line.name, quantity, edition);
+  });
+}
+
+/** Gear whose name contains the query, preferring the character's edition. */
+export function searchEquipment(query: string, edition?: Edition): Equipment[] {
+  const needle = query.trim().toLowerCase();
+  if (needle.length < 2) return [];
+  const year = edition === '2024' ? 2024 : edition === '2014' ? 2014 : undefined;
+  const seen = new Set<string>();
+  return getEquipmentDatabase()
+    .filter(item => !item.contents?.length && item.name.toLowerCase().includes(needle))
+    .sort((a, b) => {
+      const yearRank = (item: Equipment) => (year === undefined || item.year === year ? 0 : 1);
+      return yearRank(a) - yearRank(b) || a.name.localeCompare(b.name);
+    })
+    .filter(item => {
+      const key = item.name.toLowerCase();
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    })
+    .slice(0, 8);
+}
+
+export type PackLine = { item_index: string; item_name: string; quantity: number };
+
+/** Add the quantities of matching items and keep anything that appears in only one list. */
+export function mergePackLines(current: PackLine[], added: PackLine[]): PackLine[] {
+  const next = current.map(line => ({ ...line }));
+  added.forEach(line => {
+    const existing = next.find(item => item.item_index === line.item_index);
+    if (existing) existing.quantity += line.quantity;
+    else next.push({ ...line });
+  });
+  return next.filter(line => line.quantity > 0);
+}
+
+/**
+ * One inventory row for a pack, with its kit stored on the row.
+ * Anything else is granted as its own row.
+ */
+export function rowsForNamedGear(
+  item: { name: string; quantity: number; contents?: PackContentLine[] },
+  edition?: Edition,
+): EquippedItem[] {
+  const pack = findEquipmentByName(item.name, edition);
+  const count = item.quantity || 1;
+  if (pack?.contents?.length || item.contents?.length) {
+    const source: PackLine[] = item.contents?.length
+      ? item.contents.flatMap(line => line.slug ? [{
+          item_index: line.slug,
+          item_name: line.name,
+          quantity: line.quantity,
+        }] : [])
+      : (pack?.contents ?? []).map(content => ({
+          item_index: content.item_index,
+          item_name: content.item_name,
+          quantity: content.quantity,
+        }));
+    if (pack) {
+      return [{
+        equipmentSlug: pack.slug,
+        quantity: count,
+        equipped: false,
+        contents: source.map(line => ({ ...line, quantity: line.quantity * count })),
+      }];
+    }
+  }
+  return grantChoiceItem(item, edition).map(result => ({
+    equipmentSlug: result.equipmentSlug,
+    quantity: result.quantity,
+    equipped: false,
+  }));
+}
+
+/** Add starting gear to an inventory list, stacking a second copy of the same item. */
+export function addStartingGear(
+  inventory: EquippedItem[],
+  item: { name: string; quantity: number; contents?: PackContentLine[] },
+  edition?: Edition,
+): void {
+  rowsForNamedGear(item, edition).forEach(row => {
+    const existing = inventory.find(entry => entry.equipmentSlug === row.equipmentSlug && !entry.magicItemSlug);
+    if (!existing) {
+      inventory.push(row);
+      return;
+    }
+    existing.quantity += row.quantity;
+    if (row.contents) existing.contents = mergePackLines(existing.contents ?? [], row.contents);
+  });
 }

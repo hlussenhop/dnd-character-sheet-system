@@ -11,6 +11,9 @@ interface MagicItemDetailModalProps {
   onClose: () => void
   onAttune?: () => void
   onEndAttunement?: () => void
+  quantity?: number
+  onAddOne?: () => void
+  onRemoveOne?: () => void
 }
 
 export const MagicItemDetailModal: React.FC<MagicItemDetailModalProps> = ({
@@ -20,6 +23,9 @@ export const MagicItemDetailModal: React.FC<MagicItemDetailModalProps> = ({
   onClose,
   onAttune,
   onEndAttunement,
+  quantity,
+  onAddOne,
+  onRemoveOne,
 }) => {
   const [loaded, setLoaded] = useState<{ slug: string; item?: MagicItem } | null>(null)
 
@@ -64,6 +70,34 @@ export const MagicItemDetailModal: React.FC<MagicItemDetailModalProps> = ({
         </div>
 
         <div className="p-6 space-y-4">
+          {onAddOne && onRemoveOne && quantity !== undefined && (
+            <div className="flex items-center justify-between gap-3 bg-theme-tertiary/50 p-3 rounded-lg">
+              <div>
+                <div className="text-xs font-semibold text-theme-muted uppercase">Quantity</div>
+                <p className="text-sm text-theme-secondary">Add or remove copies of this item</p>
+              </div>
+              <div className="flex items-center rounded-md border border-theme-primary text-theme-primary">
+                <button
+                  type="button"
+                  onClick={onRemoveOne}
+                  className="w-9 h-9 hover:bg-accent-red/80 hover:text-white rounded-l-md"
+                  aria-label={quantity > 1 ? 'Remove one' : 'Remove from inventory'}
+                >
+                  −
+                </button>
+                <span className="min-w-8 text-center font-semibold">{quantity}</span>
+                <button
+                  type="button"
+                  onClick={onAddOne}
+                  className="w-9 h-9 hover:bg-accent-green/80 hover:text-white rounded-r-md"
+                  aria-label="Add one"
+                >
+                  +
+                </button>
+              </div>
+            </div>
+          )}
+
           <div className="flex flex-wrap gap-2">
             {item?.cursed && <span className="text-xs px-2 py-1 rounded bg-red-900/40 text-red-200">Cursed</span>}
             {item?.sentient && <span className="text-xs px-2 py-1 rounded bg-purple-900/40 text-purple-100">Sentient</span>}

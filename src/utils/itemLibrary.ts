@@ -13,6 +13,8 @@ export interface LibraryItem {
   rarity: string;
   attunement: boolean;
   summary: string;
+  /** Listed price in copper pieces. Missing when the book prints no price. */
+  costCp: number | null;
 }
 
 export interface ItemLibraryFilters {
@@ -24,6 +26,8 @@ export interface ItemLibraryFilters {
   sources: string[];
   attunement: boolean;
   sort: ItemSort;
+  /** Keep items whose listed price is at most this many gold pieces. */
+  maxGold: number | null;
 }
 
 export const EMPTY_ITEM_FILTERS: ItemLibraryFilters = {
@@ -35,6 +39,23 @@ export const EMPTY_ITEM_FILTERS: ItemLibraryFilters = {
   sources: [],
   attunement: false,
   sort: 'name',
+  maxGold: null,
+};
+
+const COPPER_PER_UNIT: Record<string, number> = {
+  cp: 1,
+  sp: 10,
+  ep: 50,
+  gp: 100,
+  pp: 1000,
+};
+
+/** A printed coin price, in copper. Unpriced items stay out of a gold filter. */
+export const priceInCopper = (cost: { quantity: number; unit: string } | undefined): number | null => {
+  if (!cost || !Number.isFinite(cost.quantity)) return null;
+  const rate = COPPER_PER_UNIT[cost.unit];
+  if (rate === undefined) return null;
+  return cost.quantity * rate;
 };
 
 const RARITY_RANK: Record<string, number> = {
@@ -57,7 +78,8 @@ export const itemFiltersAreActive = (filters: ItemLibraryFilters): boolean =>
     || filters.categories.length
     || filters.sources.length
     || filters.attunement
-    || filters.sort !== 'name',
+    || filters.sort !== 'name'
+    || filters.maxGold !== null,
   );
 
 type StoredGear = Equipment & { source?: string };
@@ -73,6 +95,7 @@ export const gearLibraryItems = (gear: StoredGear[]): LibraryItem[] =>
     rarity: '',
     attunement: false,
     summary: item.cost ? `${item.cost.quantity} ${item.cost.unit}` : item.equipment_category,
+    costCp: priceInCopper(item.cost),
   }));
 
 export const magicLibraryItems = (items: Array<Omit<MagicItem, 'description'>>): LibraryItem[] =>
@@ -86,6 +109,7 @@ export const magicLibraryItems = (items: Array<Omit<MagicItem, 'description'>>):
     rarity: item.rarity,
     attunement: item.attunement,
     summary: item.rarity,
+    costCp: item.valueCp ?? null,
   }));
 
 const rarityRank = (item: LibraryItem): number => RARITY_RANK[item.rarity.toLowerCase()] ?? 99;
@@ -99,6 +123,9 @@ export const filterLibraryItems = (items: LibraryItem[], filters: ItemLibraryFil
     if (filters.rarities.length && !filters.rarities.includes(item.rarity.toLowerCase())) return false;
     if (filters.categories.length && !filters.categories.includes(item.category)) return false;
     if (filters.sources.length && !filters.sources.includes(item.source)) return false;
+    if (filters.maxGold !== null) {
+      if (item.costCp === null || item.costCp > filters.maxGold * 100) return false;
+    }
     if (!query) return true;
     return `${item.name} ${item.category} ${item.rarity} ${item.source}`.toLowerCase().includes(query);
   });

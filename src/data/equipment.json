@@ -32,7 +32,7 @@
       "unit": "gp"
     },
     "weight": 1,
-    "description": "When you take the Attack action, you can replace one of your attacks with throwing a flask of Alchemist's Fire. Target one creature or object you can see within 20 feet of yourself. The target must succeed on a Dexterity saving throw (DC 8 plus your Dexterity modifier and Proficiency Bonus) or take 1d4 Fire damage and start burning (see \u201cRules Glossary\u201d).",
+    "description": "When you take the Attack action, you can replace one of your attacks with throwing a flask of Alchemist's Fire. Target one creature or object you can see within 20 feet of yourself. The target must succeed on a Dexterity saving throw (DC 8 plus your Dexterity modifier and Proficiency Bonus) or take 1d4 Fire damage and start burning (see “Rules Glossary”).",
     "url": "/api/2024/equipment/alchemists-fire"
   },
   {
@@ -388,7 +388,7 @@
       "unit": "gp"
     },
     "weight": 25,
-    "description": "A Bedroll sleeps one Small or Medium creature. While in a Bedroll, you automatically succeed on saving throws against extreme cold (see \u201cGameplay Toolbox\u201d).",
+    "description": "A Bedroll sleeps one Small or Medium creature. While in a Bedroll, you automatically succeed on saving throws against extreme cold (see “Gameplay Toolbox”).",
     "url": "/api/2024/equipment/bedroll"
   },
   {
@@ -424,7 +424,7 @@
       "unit": "gp"
     },
     "weight": 3,
-    "description": "While wrapped in a blanket, you have Advantage on saving throws against extreme cold (see \u201cGameplay Toolbox\u201d).",
+    "description": "While wrapped in a blanket, you have Advantage on saving throws against extreme cold (see “Gameplay Toolbox”).",
     "url": "/api/2024/equipment/blanket"
   },
   {
@@ -792,14 +792,6 @@
           "url": "/api/2024/equipment/lantern-hooded"
         },
         "quantity": 1
-      },
-      {
-        "item": {
-          "index": "flask",
-          "name": "Flask",
-          "url": "/api/2024/equipment/flask"
-        },
-        "quantity": 7
       },
       {
         "item": {
@@ -1760,14 +1752,6 @@
       },
       {
         "item": {
-          "index": "flask",
-          "name": "Flask",
-          "url": "/api/2024/equipment/flask"
-        },
-        "quantity": 4
-      },
-      {
-        "item": {
           "index": "oil",
           "name": "Oil",
           "url": "/api/2024/equipment/oil"
@@ -2052,7 +2036,7 @@
           "name": "Caltrops",
           "url": "/api/2024/equipment/caltrops"
         },
-        "quantity": 10
+        "quantity": 1
       },
       {
         "item": {
@@ -2061,14 +2045,6 @@
           "url": "/api/2024/equipment/crowbar"
         },
         "quantity": 1
-      },
-      {
-        "item": {
-          "index": "flask",
-          "name": "Flask",
-          "url": "/api/2024/equipment/flask"
-        },
-        "quantity": 2
       },
       {
         "item": {
@@ -5138,40 +5114,60 @@
     ],
     "contents": [
       {
-        "index": "backpack",
-        "name": "Backpack",
-        "url": "/api/2024/equipment/backpack"
+        "item": {
+          "index": "backpack",
+          "name": "Backpack",
+          "url": "/api/2024/equipment/backpack"
+        },
+        "quantity": 1
       },
       {
-        "index": "blanket",
-        "name": "Blanket",
-        "url": "/api/2024/equipment/blanket"
+        "item": {
+          "index": "blanket",
+          "name": "Blanket",
+          "url": "/api/2024/equipment/blanket"
+        },
+        "quantity": 1
       },
       {
-        "index": "holy-water",
-        "name": "Holy Water",
-        "url": "/api/2024/equipment/holy-water"
+        "item": {
+          "index": "holy-water",
+          "name": "Holy Water",
+          "url": "/api/2024/equipment/holy-water"
+        },
+        "quantity": 1
       },
       {
-        "index": "lamp",
-        "name": "Lamp",
-        "url": "/api/2024/equipment/lamp"
+        "item": {
+          "index": "lamp",
+          "name": "Lamp",
+          "url": "/api/2024/equipment/lamp"
+        },
+        "quantity": 1
       },
       {
-        "index": "rations",
-        "name": "Rations",
-        "url": "/api/2024/equipment/rations",
+        "item": {
+          "index": "rations",
+          "name": "Rations",
+          "url": "/api/2024/equipment/rations"
+        },
         "quantity": 7
       },
       {
-        "index": "robe",
-        "name": "Robe",
-        "url": "/api/2024/equipment/robe"
+        "item": {
+          "index": "robe",
+          "name": "Robe",
+          "url": "/api/2024/equipment/robe"
+        },
+        "quantity": 1
       },
       {
-        "index": "tinderbox",
-        "name": "Tinderbox",
-        "url": "/api/2024/equipment/tinderbox"
+        "item": {
+          "index": "tinderbox",
+          "name": "Tinderbox",
+          "url": "/api/2024/equipment/tinderbox"
+        },
+        "quantity": 1
       }
     ],
     "cost": {
@@ -5595,7 +5591,81 @@
     },
     "description": "A Scholar's Pack contains the following items: Backpack, Blanket, Book, Ink, Ink Pen, Lamp, 10 flasks of Oil, 10 sheets of Parchment, and Tinderbox.",
     "weight": 22,
-    "url": "/api/2024/equipment/scholars-pack"
+    "url": "/api/2024/equipment/scholars-pack",
+    "contents": [
+      {
+        "item": {
+          "index": "backpack",
+          "name": "Backpack",
+          "url": "/api/2024/equipment/backpack"
+        },
+        "quantity": 1
+      },
+      {
+        "item": {
+          "index": "blanket",
+          "name": "Blanket",
+          "url": "/api/2024/equipment/blanket"
+        },
+        "quantity": 1
+      },
+      {
+        "item": {
+          "index": "book",
+          "name": "Book",
+          "url": "/api/2024/equipment/book"
+        },
+        "quantity": 1
+      },
+      {
+        "item": {
+          "index": "ink",
+          "name": "Ink",
+          "url": "/api/2024/equipment/ink"
+        },
+        "quantity": 1
+      },
+      {
+        "item": {
+          "index": "ink-pen",
+          "name": "Ink Pen",
+          "url": "/api/2024/equipment/ink-pen"
+        },
+        "quantity": 1
+      },
+      {
+        "item": {
+          "index": "lamp",
+          "name": "Lamp",
+          "url": "/api/2024/equipment/lamp"
+        },
+        "quantity": 1
+      },
+      {
+        "item": {
+          "index": "oil",
+          "name": "Oil",
+          "url": "/api/2024/equipment/oil"
+        },
+        "quantity": 10
+      },
+      {
+        "item": {
+          "index": "parchment",
+          "name": "Parchment",
+          "url": "/api/2024/equipment/parchment"
+        },
+        "quantity": 10
+      },
+      {
+        "item": {
+          "index": "tinderbox",
+          "name": "Tinderbox",
+          "url": "/api/2024/equipment/tinderbox"
+        },
+        "quantity": 1
+      }
+    ]
   },
   {
     "index": "scimitar",
@@ -6654,7 +6724,7 @@
       "quantity": 5,
       "unit": "sp"
     },
-    "description": "A Tinderbox is a small container holding flint, fire steel, and tinder (usually dry cloth soaked in light oil) used to kindle a fire. Using it to light a Candle, Lamp, Lantern, or Torch\u2014or anything else with exposed fuel\u2014takes a Bonus Action. Lighting any other fire takes 1 minute.",
+    "description": "A Tinderbox is a small container holding flint, fire steel, and tinder (usually dry cloth soaked in light oil) used to kindle a fire. Using it to light a Candle, Lamp, Lantern, or Torch—or anything else with exposed fuel—takes a Bonus Action. Lighting any other fire takes 1 minute.",
     "weight": 1,
     "url": "/api/2024/equipment/tinderbox"
   },
@@ -7089,7 +7159,7 @@
       "quantity": 2,
       "unit": "sp"
     },
-    "description": "A Waterskin holds up to 4 pints. If you don't drink sufficient water, you risk dehydration (see \u201cRules Glossary\u201d).",
+    "description": "A Waterskin holds up to 4 pints. If you don't drink sufficient water, you risk dehydration (see “Rules Glossary”).",
     "weight": 5,
     "url": "/api/2024/equipment/waterskin"
   },

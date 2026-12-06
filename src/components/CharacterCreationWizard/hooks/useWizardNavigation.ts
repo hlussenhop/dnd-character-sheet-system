@@ -1,7 +1,7 @@
 import { useCallback } from 'react';
 import { CharacterCreationData } from '../../../types/dnd';
 import { getStepTitles } from '../constants/wizard.constants';
-import { hasSpellcastingAtLevel } from '../../../utils/spellUtils';
+import { offersSpellsAtLevel } from '../../../utils/spellUtils';
 import { calculateFeatAvailability } from '../../../utils/featUtils';
 import { creationNeedsOptionalFeatures } from '../../../utils/optionalFeatures';
 
@@ -89,6 +89,14 @@ export const useWizardNavigation = (
 // I need to refactor `shouldShowStep` to rely on the step CONTENT, not index.
 // Or I need separate `shouldShowStep2014` and `shouldShowStep2024`.
 
+/** Same test the spell step uses, so a shown step always has something to pick. */
+const showsSpellStep = (data: CharacterCreationData): boolean =>
+  offersSpellsAtLevel(data.classSlug, data.level, data.abilities, {
+    edition: data.edition,
+    divineOrder: data.divineOrder,
+    primalOrder: data.primalOrder,
+  });
+
 const shouldShowStep = (stepIndex: number, data: CharacterCreationData): boolean => {
   const edition = data.edition || '2014';
   
@@ -115,7 +123,7 @@ const shouldShowStep = (stepIndex: number, data: CharacterCreationData): boolean
         case 5: return data.level >= 2; // High Level
         case 6: return data.level >= 4; // ASI
         case 7: return creationNeedsOptionalFeatures(data.classSlug, edition, data.level, data.subclassSlug);
-        case 8: return hasSpellcastingAtLevel(data.classSlug, data.level); // Spells
+        case 8: return showsSpellStep(data); // Spells
         case 9: return calculateFeatAvailability(data) > 0; // Feats
         default: return true; // Rest are usually always shown
      }
@@ -136,7 +144,7 @@ const shouldShowStep = (stepIndex: number, data: CharacterCreationData): boolean
         case 5: return data.level >= 2;
         case 6: return data.level >= 4;
         case 7: return creationNeedsOptionalFeatures(data.classSlug, edition, data.level, data.subclassSlug);
-        case 8: return hasSpellcastingAtLevel(data.classSlug, data.level);
+        case 8: return showsSpellStep(data);
         case 9: return calculateFeatAvailability(data) > 0;
         default: return true;
      }

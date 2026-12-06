@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { History, X, Trash2 } from 'lucide-react';
 import type { DiceRoll } from '../utils/diceRoller';
 import type { LayoutMode } from '../components/CharacterSheet/AbilityScores';
@@ -11,6 +11,8 @@ interface RollHistoryTickerProps {
 interface RollHistoryModalProps {
   rolls: DiceRoll[];
   onClear: () => void;
+  isOpen: boolean;
+  onClose: () => void;
 }
 
 export const RollHistoryTicker: React.FC<RollHistoryTickerProps> = ({ rolls, layoutMode = 'modern-stacked' }) => {
@@ -102,20 +104,10 @@ export const RollHistoryTicker: React.FC<RollHistoryTickerProps> = ({ rolls, lay
 export const RollHistoryModal: React.FC<RollHistoryModalProps> = ({
   rolls,
   onClear,
+  isOpen,
+  onClose,
 }) => {
-  const [isOpen, setIsOpen] = useState(false);
-
-  if (!isOpen) {
-    return (
-      <button
-        onClick={() => setIsOpen(true)}
-        className="fixed bottom-[20px] right-4 md:right-[calc((100vw-95rem)/2+1rem)] p-3 bg-accent-red hover:bg-accent-red-light rounded-full shadow-lg transition-colors z-30"
-        title="View Roll History"
-      >
-        <History className="w-6 h-6 text-white" />
-      </button>
-    );
-  }
+  if (!isOpen) return null;
 
   const formatTime = (timestamp: number) => {
     const date = new Date(timestamp);
@@ -125,7 +117,7 @@ export const RollHistoryModal: React.FC<RollHistoryModalProps> = ({
   return (
     <div
       className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4"
-      onClick={() => setIsOpen(false)}
+      onClick={onClose}
     >
       <div
         className="bg-theme-secondary rounded-xl shadow-2xl w-full max-w-2xl max-h-[80vh] overflow-hidden"
@@ -152,7 +144,7 @@ export const RollHistoryModal: React.FC<RollHistoryModalProps> = ({
               </button>
             )}
             <button
-              onClick={() => setIsOpen(false)}
+              onClick={onClose}
               className="p-2 text-theme-muted hover:text-white transition-colors"
               title="Close"
             >

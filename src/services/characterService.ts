@@ -17,7 +17,8 @@ import {
 } from '../services/dataService';
 import { initializeCharacterResources } from '../utils/resourceUtils';
 import { magicAcBonus } from '../utils/magicItemInventory';
-import { addItemToInventoryByName } from '../utils/equipmentMatching';
+import { equippedShieldBonus, equipmentForSlug } from '../utils/customItems';
+import { addStartingGear } from '../utils/equipmentMatching';
 // import { CANTRIPS_KNOWN_BY_CLASS } from '../data/cantrips';
 import {
     CharacterCreationData,
@@ -140,23 +141,7 @@ export const calculateCharacterStats = (data: CharacterCreationData): Character 
         if (choice.selected !== null) {
             const selectedBundle = choice.options[choice.selected];
             selectedBundle.forEach(item => {
-                // Use the equipment matching utility to find and add items
-                const results = addItemToInventoryByName(item.name, item.quantity);
-
-                // Process each result (can be multiple if pack expanded)
-                results.forEach(result => {
-                    // Check if item already exists in inventory
-                    const existingItem = inventory.find(inv => inv.equipmentSlug === result.equipmentSlug);
-                    if (existingItem) {
-                        existingItem.quantity += result.quantity;
-                    } else {
-                        inventory.push({
-                            equipmentSlug: result.equipmentSlug,
-                            quantity: result.quantity,
-                            equipped: false, // Will be equipped manually by player
-                        });
-                    }
-                });
+                addStartingGear(inventory, item, data.edition);
             });
         }
     });
@@ -317,7 +302,7 @@ export const recalculateAC = (character: Character): number => {
     let armorClass = 10 + character.abilities.DEX.modifier; // Default unarmored
 
     if (character.equippedArmor) {
-        const armor = loadEquipment().find(eq => eq.slug === character.equippedArmor);
+        const armor = equipmentForSlug(character, character.equippedArmor);
         if (armor?.armor_class) {
             if (armor.armor_category === 'Light') {
                 armorClass = armor.armor_class.base + character.abilities.DEX.modifier;
@@ -330,13 +315,7 @@ export const recalculateAC = (character: Character): number => {
         }
     }
 
-    // Add shield bonus if equipped
-    if (character.equippedWeapons?.some(slug => {
-        const item = loadEquipment().find(eq => eq.slug === slug);
-        return item?.armor_category === 'Shield';
-    })) {
-        armorClass += 2;
-    }
+    armorClass += equippedShieldBonus(character);
 
     armorClass += magicAcBonus(character);
 
@@ -509,8 +488,8 @@ export const handleEquipArmor = async (
     const character = characters.find(c => c.id === characterId);
     if (!character) return;
 
-    const armor = loadEquipment().find(eq => eq.slug === armorSlug);
-    if (!armor?.armor_category) return;
+    const armor = equipmentForSlug(character, armorSlug);
+    if (!armor?.armor_category || armor.armor_category === 'Shield') return;
 
     // Update character with new equipped armor
     const updatedCharacter = {
@@ -519,7 +498,7 @@ export const handleEquipArmor = async (
         inventory: character.inventory?.map(item =>
             item.equipmentSlug === armorSlug
                 ? { ...item, equipped: true }
-                : { ...item, equipped: item.equipped && loadEquipment().find(eq => eq.slug === item.equipmentSlug)?.armor_category !== armor.armor_category ? item.equipped : false }
+                : { ...item, equipped: item.equipped && equipmentForSlug(character, item.equipmentSlug)?.armor_category !== armor.armor_category ? item.equipped : false }
         ),
     };
 
@@ -545,8 +524,8 @@ export const handleEquipWeapon = async (
     const character = characters.find(c => c.id === characterId);
     if (!character) return;
 
-    const weapon = loadEquipment().find(eq => eq.slug === weaponSlug);
-    if (!weapon?.weapon_category) return;
+    const weapon = equipmentForSlug(character, weaponSlug);
+    if (!weapon?.weapon_category && weapon?.armor_category !== 'Shield') return;
 
     // Add weapon to equipped weapons (max 2)
     const equippedWeapons = character.equippedWeapons || [];
@@ -560,6 +539,7 @@ export const handleEquipWeapon = async (
                 item.equipmentSlug === weaponSlug ? { ...item, equipped: true } : item
             ),
         };
+        updatedCharacter.armorClass = recalculateAC(updatedCharacter);
 
         try {
             await updateCharacter(updatedCharacter);
@@ -586,12 +566,15 @@ export const handleUnequipItem = async (
     // Check if it's armor
     if (character.equippedArmor === itemSlug) {
         updatedCharacter.equippedArmor = undefined;
-        updatedCharacter.armorClass = recalculateAC(updatedCharacter);
     }
 
-    // Check if it's a weapon
+    // Check if it's a weapon or shield
     if (character.equippedWeapons?.includes(itemSlug)) {
         updatedCharacter.equippedWeapons = character.equippedWeapons.filter(slug => slug !== itemSlug);
+    }
+
+    if (character.equippedArmor === itemSlug || character.equippedWeapons?.includes(itemSlug)) {
+        updatedCharacter.armorClass = recalculateAC(updatedCharacter);
     }
 
     // Update inventory

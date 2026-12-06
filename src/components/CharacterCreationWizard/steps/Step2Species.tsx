@@ -7,7 +7,9 @@ import {
   EMPTY_SPECIES_PICKER_FILTERS,
   SPECIES_PICKER_TAGS,
   filterPickerSpecies,
+  groupPickerSpecies,
   speciesSourceLabel,
+  speciesVersionLabels,
   type SpeciesPickerFilters,
 } from '../../../utils/speciesPickerFilters';
 import { grantedBackgroundSkills } from '../../../utils/backgroundUtils';
@@ -94,6 +96,15 @@ export const Step2Species: React.FC<StepProps> = ({ data, updateData, nextStep, 
     () => filterPickerSpecies(visibleSpecies, filters),
     [visibleSpecies, filters],
   );
+  const shownGroups = useMemo(() => groupPickerSpecies(shownSpecies), [shownSpecies]);
+  const selectedGroup = useMemo(
+    () => groupPickerSpecies(visibleSpecies).find(group => group.members.some(member => member.slug === data.speciesSlug)),
+    [visibleSpecies, data.speciesSlug],
+  );
+  const versionLabels = useMemo(
+    () => speciesVersionLabels(selectedGroup?.members ?? []),
+    [selectedGroup],
+  );
   const sources = useMemo(() => {
     const codes = new Set(visibleSpecies.map(species => species.source).filter(Boolean));
     return [...codes].sort((a, b) => speciesSourceLabel(a).localeCompare(speciesSourceLabel(b)));
@@ -138,27 +149,38 @@ export const Step2Species: React.FC<StepProps> = ({ data, updateData, nextStep, 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
         <div className="lg:col-span-5">
           <p className="mb-2 text-sm text-theme-muted">
-            {shownSpecies.length} species
+            {shownGroups.length} species
           </p>
-          {shownSpecies.length === 0 ? (
+          {shownGroups.length === 0 ? (
             <div className="p-8 text-center rounded-lg border border-dashed border-theme-primary text-theme-muted">
               No species match these filters.
             </div>
           ) : (
             <div className="max-h-72 lg:max-h-[36rem] overflow-y-auto rounded-lg border border-theme-primary divide-y divide-theme-primary">
-              {shownSpecies.map(species => (
-                <button
-                  key={species.slug}
-                  onClick={() => updateData({ speciesSlug: species.slug, ...SPECIES_CHOICE_RESET })}
-                  className={`w-full px-3 py-2 text-left transition-colors ${
-                    data.speciesSlug === species.slug
-                      ? 'bg-accent-red-darker'
-                      : 'bg-theme-tertiary hover:bg-theme-quaternary'
-                  }`}
-                >
-                  <span className="block text-sm font-semibold text-accent-yellow-light truncate">{species.name}</span>
-                </button>
-              ))}
+              {shownGroups.map(group => {
+                const selected = group.members.some(member => member.slug === data.speciesSlug);
+                return (
+                  <button
+                    key={group.key}
+                    onClick={() => {
+                      if (selected) return;
+                      updateData({ speciesSlug: group.members[0].slug, ...SPECIES_CHOICE_RESET });
+                    }}
+                    className={`w-full px-3 py-2 text-left transition-colors ${
+                      selected
+                        ? 'bg-accent-red-darker'
+                        : 'bg-theme-tertiary hover:bg-theme-quaternary'
+                    }`}
+                  >
+                    <span className="block text-sm font-semibold text-accent-yellow-light truncate">{group.label}</span>
+                    <span className="block text-xs text-theme-muted truncate">
+                      {group.members.length > 1
+                        ? `${group.members.length} versions`
+                        : speciesSourceLabel(group.members[0].source)}
+                    </span>
+                  </button>
+                );
+              })}
             </div>
           )}
         </div>
@@ -178,6 +200,23 @@ export const Step2Species: React.FC<StepProps> = ({ data, updateData, nextStep, 
               {selectedSpecies.swimSpeed ? ` · swim ${selectedSpecies.swimSpeed} ft.` : ''}
             </p>
           </div>
+
+          {selectedGroup && selectedGroup.members.length > 1 && (
+            <label className="block text-sm">
+              <span className="font-semibold text-accent-blue-light">Version</span>
+              <select
+                value={data.speciesSlug}
+                onChange={event => updateData({ speciesSlug: event.target.value, ...SPECIES_CHOICE_RESET })}
+                className="mt-1 w-full p-2 bg-theme-tertiary border border-theme-primary rounded text-white"
+              >
+                {selectedGroup.members.map(member => (
+                  <option key={member.slug} value={member.slug}>
+                    {versionLabels.get(member.slug) ?? member.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
 
           <SpeciesLore key={selectedSpecies.slug} text={selectedSpecies.detailedDescription || selectedSpecies.description} />
 

@@ -2,7 +2,7 @@ import { CharacterCreationData, Character, AbilityName, SkillName } from '../typ
 import { findSpeciesBySlug, loadClasses, getBackground, getSubclass, PROFICIENCY_BONUSES, getModifier, SKILL_TO_ABILITY, ALL_SKILLS, getHitDieForClass, resolveFeatSlug } from '../services/dataService';
 import { backgroundFeatSlug, grantedBackgroundSkills, grantedBackgroundTools, toSkillName } from './backgroundUtils';
 import { migrateSpellSelectionToCharacter } from '../utils/spellUtils';
-import { addItemToInventoryByName } from '../utils/equipmentMatching';
+import { addItemToInventoryByName, addStartingGear } from '../utils/equipmentMatching';
 import { BASE_ARMOR_CLASS } from '../constants/combat';
 import { log } from './logger';
 import { clampAssignedScore, resolveSpeciesAbilityBonuses } from './speciesAbilityUtils';
@@ -224,27 +224,7 @@ export const calculateCharacterStats = (data: CharacterCreationData): Character 
       if (choice.selected !== null && choice.selected !== undefined) {
         const selectedBundle = choice.options[choice.selected];
         selectedBundle.forEach(item => {
-          // Use the equipment matching utility to find and add items
-          const results = addItemToInventoryByName(item.name, item.quantity);
-
-          // Process each result (can be multiple if pack expanded)
-          results.forEach(result => {
-            // Check if item already exists in inventory
-            const existingItem = inventory.find(inv => inv.equipmentSlug === result.equipmentSlug);
-            if (existingItem) {
-              existingItem.quantity += result.quantity;
-            } else {
-
-              inventory.push({
-                equipmentSlug: result.equipmentSlug,
-                quantity: result.quantity,
-                equipped: false, // Will be equipped manually by player
-              });
-
-            }
-
-          });
-
+          addStartingGear(inventory, item, data.edition);
         });
 
       }
@@ -267,7 +247,7 @@ export const calculateCharacterStats = (data: CharacterCreationData): Character 
         return;
       }
       // Try to match the background equipment name to equipment database
-      const results = addItemToInventoryByName(itemName, 1);
+      const results = addItemToInventoryByName(itemName, 1, data.edition);
       
       // Process each result (can be multiple if pack expanded)
       results.forEach(result => {

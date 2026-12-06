@@ -10,6 +10,7 @@ import {
   getAvailableSpellLevels,
   getMaxPreparedSpells,
   cantripsKnownForCreation,
+  offersSpellsAtLevel,
   randomSpellSelection,
 } from '../../../utils/spellUtils';
 const RandomizeButton: React.FC<{ onClick: () => void; title?: string; className?: string }> = ({
@@ -39,13 +40,18 @@ export const Step4Spells: React.FC<StepProps> = ({ data, updateData, nextStep, p
   const [isModalOpen, setIsModalOpen] = useState(false);
 
   // Auto-advance and validation effects (must be called before any conditional returns)
+  const spellStepApplies = offersSpellsAtLevel(data.classSlug, data.level, data.abilities, {
+    edition: data.edition,
+    divineOrder: data.divineOrder,
+    primalOrder: data.primalOrder,
+  });
+
   useEffect(() => {
-    if (!hasProcessedAutoAdvance.current && (!selectedClass || !selectedClass.spellcasting ||
-        (selectedClass.spellcasting.cantripsKnown === 0 && selectedClass.spellcasting.spellsKnownOrPrepared === 0))) {
+    if (!hasProcessedAutoAdvance.current && !spellStepApplies) {
       hasProcessedAutoAdvance.current = true;
       nextStep();
     }
-  }, [selectedClass, nextStep]);
+  }, [spellStepApplies, nextStep]);
 
   // Clear invalid spell selections if they exceed current limits
   useEffect(() => {
@@ -68,9 +74,7 @@ export const Step4Spells: React.FC<StepProps> = ({ data, updateData, nextStep, p
   }, [selectedClass, data.spellSelection, data.abilities, data.classSlug, data.level, data.edition, data.divineOrder, data.primalOrder, updateData]);
 
   // If not a spellcaster or has no spells available, skip this step
-  if (!selectedClass || !selectedClass.spellcasting ||
-      (selectedClass.spellcasting.cantripsKnown === 0 && selectedClass.spellcasting.spellsKnownOrPrepared === 0)) {
-     
+  if (!spellStepApplies || !selectedClass?.spellcasting) {
     return <div className='text-center text-theme-muted'>This class doesn't have spells available at level {data.level}. Advancing...</div>;
   }
 
@@ -288,6 +292,7 @@ export const Step4Spells: React.FC<StepProps> = ({ data, updateData, nextStep, p
       </div>
 
       {/* Cantrips Section */}
+      {cantripsKnownAtLevel > 0 && (
       <div className="bg-theme-tertiary/50 border border-theme-primary rounded-lg p-4 space-y-3">
         <h4 className="text-lg font-bold text-accent-yellow-light">
           Cantrips ({data.spellSelection.selectedCantrips.length} / {cantripsKnownAtLevel} selected)
@@ -344,6 +349,7 @@ export const Step4Spells: React.FC<StepProps> = ({ data, updateData, nextStep, p
           })}
         </div>
       </div>
+      )}
 
       {/* Spell Selection Sections - Varies by spellcasting type */}
       {spellcastingType === 'wizard' && (

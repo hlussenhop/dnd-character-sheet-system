@@ -1,10 +1,8 @@
 import { Character, Equipment, AbilityName } from '../types/dnd';
-import { loadEquipment } from '../services/dataService';
-import { BASE_ARMOR_CLASS, SHIELD_AC_BONUS, MAX_DEX_BONUS_MEDIUM_ARMOR } from '../constants/combat';
+import { BASE_ARMOR_CLASS, MAX_DEX_BONUS_MEDIUM_ARMOR } from '../constants/combat';
 import { calculateNaturalArmorClass } from './speciesGrantUtils';
 import { magicAcBonus } from './magicItemInventory';
-
-const EQUIPMENT_DATABASE: Equipment[] = loadEquipment();
+import { equippedShieldBonus, equipmentForSlug } from './customItems';
 
 export interface EquipmentBonuses {
   armorClass: number;
@@ -161,7 +159,7 @@ const calculateACBonus = (character: Character): number => {
   let armorClass = BASE_ARMOR_CLASS + character.abilities.DEX.modifier; // Default unarmored
 
   if (character.equippedArmor) {
-    const armor = EQUIPMENT_DATABASE.find(eq => eq.slug === character.equippedArmor);
+    const armor = equipmentForSlug(character, character.equippedArmor);
     if (armor?.armor_class) {
       if (armor.armor_category === 'Light') {
         armorClass = armor.armor_class.base + character.abilities.DEX.modifier;
@@ -189,13 +187,7 @@ const calculateACBonus = (character: Character): number => {
     }
   }
 
-  // Add shield bonus if equipped
-  if (character.equippedWeapons?.some(slug => {
-    const item = EQUIPMENT_DATABASE.find(eq => eq.slug === slug);
-    return item?.armor_category === 'Shield';
-  })) {
-    armorClass += SHIELD_AC_BONUS;
-  }
+  armorClass += equippedShieldBonus(character);
 
   // Flat species bonus (Warforged Integrated Protection)
   armorClass += character.acBonus ?? 0;
@@ -211,14 +203,14 @@ const getAllEquippedItems = (character: Character): Equipment[] => {
 
   // Add equipped armor
   if (character.equippedArmor) {
-    const armor = EQUIPMENT_DATABASE.find(eq => eq.slug === character.equippedArmor);
+    const armor = equipmentForSlug(character, character.equippedArmor);
     if (armor) equippedItems.push(armor);
   }
 
   // Add equipped weapons
   if (character.equippedWeapons) {
     character.equippedWeapons.forEach(slug => {
-      const weapon = EQUIPMENT_DATABASE.find(eq => eq.slug === slug);
+      const weapon = equipmentForSlug(character, slug);
       if (weapon) equippedItems.push(weapon);
     });
   }

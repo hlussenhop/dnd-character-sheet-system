@@ -95,7 +95,9 @@ export const PaperSheetLayout: React.FC<CharacterSheetProps> = (props) => {
       </div>
 
       {/* Main Character Sheet Grid - 3 Columns */}
-      <div className="grid grid-cols-12 gap-4">
+      <div className="grid grid-cols-12 gap-4 items-start">
+        <div className="col-span-8 flex flex-col gap-4">
+        <div className="grid grid-cols-8 gap-4 items-start">
         {/* ========================================
             LEFT COLUMN - Proficiency, Abilities, Saves, Skills
             ======================================== */}
@@ -162,6 +164,7 @@ export const PaperSheetLayout: React.FC<CharacterSheetProps> = (props) => {
               character={character}
               setRollResult={props.setRollResult}
               onDiceRoll={props.onDiceRoll}
+              onUpdateCharacter={props.onUpdateCharacter}
             />
           </div>
         </div>
@@ -194,29 +197,31 @@ export const PaperSheetLayout: React.FC<CharacterSheetProps> = (props) => {
             />
           </div>
 
-          {/* Equipment */}
-          <div className="bg-[#fcf6e3] border-2 border-[#1e140a] rounded-sm p-4 shadow-md">
-            <div className="text-xs font-cinzel font-bold text-[#3d2817] uppercase tracking-wide mb-3 pb-2 border-b border-[#1e140a]/20">
-              Equipment
-            </div>
-            <EquipmentSection
-              character={character}
-              onUpdateCharacter={props.onUpdateCharacter}
-              onEquipArmor={props.onEquipArmor}
-              onEquipWeapon={props.onEquipWeapon}
-              onUnequipItem={props.onUnequipItem}
-              onAddItem={props.onAddItem}
-              onRemoveItem={props.onRemoveItem}
-              setEquipmentModal={props.setEquipmentModal}
-              layoutMode="paper-sheet"
-            />
+        </div>
+        </div>
+
+        <div className="bg-[#fcf6e3] border-2 border-[#1e140a] rounded-sm p-4 shadow-md">
+          <div className="text-xs font-cinzel font-bold text-[#3d2817] uppercase tracking-wide mb-3 pb-2 border-b border-[#1e140a]/20">
+            Equipment
           </div>
+          <EquipmentSection
+            character={character}
+            onUpdateCharacter={props.onUpdateCharacter}
+            onEquipArmor={props.onEquipArmor}
+            onEquipWeapon={props.onEquipWeapon}
+            onUnequipItem={props.onUnequipItem}
+            onAddItem={props.onAddItem}
+            onRemoveItem={props.onRemoveItem}
+            setEquipmentModal={props.setEquipmentModal}
+            layoutMode="paper-sheet"
+          />
+        </div>
         </div>
 
         {/* ========================================
             RIGHT COLUMN - Personality, Features
             ======================================== */}
-        <div className="col-span-4 space-y-4">
+        <div className="col-span-4 self-stretch space-y-4">
           {/* Personality Traits */}
           <div className="bg-[#fcf6e3] border-2 border-[#1e140a] rounded-sm p-3 shadow-md">
             <div className="text-xs font-cinzel font-bold text-[#3d2817] uppercase tracking-wide mb-2">Personality Traits</div>

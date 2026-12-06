@@ -177,6 +177,7 @@ export const ModernStackedLayout: React.FC<CharacterSheetProps> = ({
             character={character}
             setRollResult={setRollResult}
             onDiceRoll={onDiceRoll}
+            onUpdateCharacter={onUpdateCharacter}
           />
         )
       },
@@ -235,7 +236,7 @@ export const ModernStackedLayout: React.FC<CharacterSheetProps> = ({
         icon: Sparkles,
         className: 'border-pink-500 bg-pink-900',
         badge: `${attunedItemCount(character)}/${attunementSlotCount(character)}`,
-        content: <AttunementSlots character={character} />
+        content: <AttunementSlots character={character} onUpdateCharacter={onUpdateCharacter} />
       },
       proficiencies: {
         title: 'Proficiencies',

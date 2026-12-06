@@ -1,8 +1,11 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { Save, X, AlertCircle } from 'lucide-react';
 import { Character } from '../types/dnd';
-import { loadClasses, loadSpecies, BACKGROUNDS } from '../services/dataService';
-import { buildCompleteSpellcasting } from '../utils/characterEditUtils';
+import { loadClasses, getAllSpecies, BACKGROUNDS } from '../services/dataService';
+import { uniqueSpeciesNames } from '../utils/speciesPickerFilters';
+import { buildCompleteSpellcasting, keepEditedSpellcasting } from '../utils/characterEditUtils';
+import { isMulticlassed, primaryClassSlug } from '../utils/multiclass';
+import { refreshDerivedStats } from '../utils/derivedStats';
 
 interface CharacterEditFormProps {
   character?: Character; // If provided, we're editing; if not, we're creating
@@ -183,7 +186,13 @@ export const CharacterEditForm: React.FC<CharacterEditFormProps> = ({
 
   // Load available options
   const classes = useMemo(() => loadClasses(formData?.edition), [formData?.edition]);
-  const species = loadSpecies();
+  const multiclassed = character ? isMulticlassed(character) : false;
+  const speciesEdition = formData?.edition ?? edition ?? '2024';
+  const species = useMemo(
+    () => [...getAllSpecies(speciesEdition)].sort((a, b) => a.name.localeCompare(b.name) || a.slug.localeCompare(b.slug)),
+    [speciesEdition],
+  );
+  const speciesLabels = useMemo(() => uniqueSpeciesNames(species), [species]);
   const backgrounds = BACKGROUNDS;
 
   // Initialize form data
@@ -419,13 +428,34 @@ export const CharacterEditForm: React.FC<CharacterEditFormProps> = ({
   const handleSave = () => {
     if (!formData || !validateForm()) return;
 
+    // A multiclass character's class list is owned by level up and level down.
+    const classSlug = multiclassed && character
+      ? primaryClassSlug(character)
+      : classes.find(c => c.name === formData.class)?.slug
+        ?? formData.class.toLowerCase().trim().replace(/\s+/g, '-');
+    const sameClass = multiclassed || (!!character && primaryClassSlug(character) === classSlug);
+    const level = character && multiclassed ? character.level : formData.level;
+    const proficiencyBonus = Math.floor((level - 1) / 4) + 2;
+    const spellcasting = sameClass && character?.spellcasting
+      ? keepEditedSpellcasting(character.spellcasting, formData.spellcasting, classSlug, level, character.level)
+      : buildCompleteSpellcasting(formData.spellcasting, {
+          class: classSlug,
+          level,
+          abilities: formData.abilities,
+          proficiencyBonus,
+        });
+
     // Convert form data to Character object
     const characterData: Character = {
+      // Fields the form does not edit (inventory, languages, multiclass entries, history, ...) stay.
+      ...(character ?? {}),
       id: character?.id || `manual_${Date.now()}`,
       name: formData.name,
       species: formData.species,
-      class: formData.class,
-      level: formData.level,
+      class: multiclassed && character ? character.class : formData.class,
+      classSlug,
+      classes: sameClass ? character?.classes : undefined,
+      level,
       alignment: formData.alignment,
       background: formData.background,
       edition: formData.edition,
@@ -444,9 +474,13 @@ export const CharacterEditForm: React.FC<CharacterEditFormProps> = ({
       armorClass: formData.armorClass,
       initiative: formData.initiative,
       speed: formData.speed,
-      proficiencyBonus: formData.proficiencyBonus,
+      proficiencyBonus,
 
-      hitDice: character?.hitDice || { current: formData.level, max: formData.level, dieType: 8 },
+      hitDice: character?.hitDice
+        ? (multiclassed || character.level === level
+            ? character.hitDice
+            : { ...character.hitDice, max: level, current: Math.min(character.hitDice.current, level) })
+        : { current: level, max: level, dieType: 8 },
 
       skills: character?.skills || {
         Acrobatics: { value: 0, proficient: false },
@@ -471,17 +505,11 @@ export const CharacterEditForm: React.FC<CharacterEditFormProps> = ({
 
       inspiration: character?.inspiration || false,
 
-      // TODO: Properly populate these from form data
-      languages: [],
-      inventory: [],
+      languages: character?.languages ?? [],
+      inventory: character?.inventory ?? [],
       currency: formData.currency,
 
-      spellcasting: buildCompleteSpellcasting(formData.spellcasting, {
-        class: formData.class,
-        level: formData.level,
-        abilities: formData.abilities,
-        proficiencyBonus: formData.proficiencyBonus
-      }),
+      spellcasting,
 
       featuresAndTraits: formData.featuresAndTraits,
 
@@ -497,7 +525,7 @@ export const CharacterEditForm: React.FC<CharacterEditFormProps> = ({
       resources: character?.resources || []
     };
 
-    onSave(characterData);
+    onSave(character ? refreshDerivedStats(character, characterData) : characterData);
   };
 
   if (!formData) {
@@ -568,9 +596,13 @@ export const CharacterEditForm: React.FC<CharacterEditFormProps> = ({
                     min="1"
                     max="20"
                     value={formData.level}
+                    disabled={multiclassed}
                     onChange={(e) => updateFormData({ level: parseInt(e.target.value) || 1 })}
-                    className="w-full px-3 py-2 bg-theme-tertiary border border-theme-primary rounded text-white"
+                    className="w-full px-3 py-2 bg-theme-tertiary border border-theme-primary rounded text-white disabled:opacity-60"
                   />
+                  {multiclassed && (
+                    <p className="text-xs text-theme-muted mt-1">Use Level Up or Level Down to change a multiclass character's level.</p>
+                  )}
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-theme-muted mb-1">Edition</label>
@@ -595,8 +627,8 @@ export const CharacterEditForm: React.FC<CharacterEditFormProps> = ({
                   }`}
                 >
                   <option value="">Select Species</option>
-                  {[...species].sort((a, b) => a.name.localeCompare(b.name)).map(s => (
-                    <option key={s.slug} value={s.name}>{s.name}</option>
+                  {species.map(s => (
+                    <option key={s.slug} value={s.name}>{speciesLabels.get(s.slug) ?? s.name}</option>
                   ))}
                 </select>
                 {errors.species && <p className="text-red-400 text-sm mt-1">{errors.species}</p>}
@@ -606,8 +638,9 @@ export const CharacterEditForm: React.FC<CharacterEditFormProps> = ({
                 <label className="block text-sm font-medium text-theme-muted mb-1">Class</label>
                 <select
                   value={formData.class}
+                  disabled={multiclassed}
                   onChange={(e) => updateFormData({ class: e.target.value })}
-                  className={`w-full px-3 py-2 bg-theme-tertiary border rounded text-white ${
+                  className={`w-full px-3 py-2 bg-theme-tertiary border rounded text-white disabled:opacity-60 ${
                     errors.class ? 'border-red-500' : 'border-theme-primary'
                   }`}
                 >
@@ -616,6 +649,9 @@ export const CharacterEditForm: React.FC<CharacterEditFormProps> = ({
                     <option key={c.slug} value={c.name}>{c.name}</option>
                   ))}
                 </select>
+                {multiclassed && (
+                  <p className="text-xs text-theme-muted mt-1">Use Level Up or Level Down to change a multiclass character's classes.</p>
+                )}
                 {errors.class && <p className="text-red-400 text-sm mt-1">{errors.class}</p>}
               </div>
 

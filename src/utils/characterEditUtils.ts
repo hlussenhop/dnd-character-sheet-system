@@ -2,6 +2,8 @@ import { Character } from '../types/dnd';
 import { getModifier } from '../services/dataService';
 import { getSpellcastingType } from '../utils/spellUtils';
 import { SPELL_SLOTS_BY_CLASS } from '../data/spellSlots';
+import { normalizeSpellSlots } from './spellSlotUtils';
+import { asNumberList } from './normalizeCharacter';
 
 // Define the simplified spellcasting type from the form
 interface FormSpellcasting {
@@ -12,6 +14,7 @@ interface FormSpellcasting {
 
 // Define simplified character data for form processing
 interface FormCharacterData {
+  /** Class slug, e.g. "cleric". */
   class: string;
   level: number;
   abilities: { STR: number; DEX: number; CON: number; INT: number; WIS: number; CHA: number };
@@ -42,8 +45,7 @@ export function buildCompleteSpellcasting(
   const proficiencyBonus = characterData.proficiencyBonus || 2; // Default to level 1
 
   // Calculate spell slots based on class and level
-  const classSpellSlots = SPELL_SLOTS_BY_CLASS[characterData.class]?.[characterData.level] || [0];
-  const spellSlots = [...classSpellSlots]; // Copy the array
+  const spellSlots = normalizeSpellSlots(characterData.class, SPELL_SLOTS_BY_CLASS[characterData.class]?.[characterData.level]);
   const usedSpellSlots = new Array(spellSlots.length).fill(0);
 
   // Build the complete spellcasting object
@@ -68,4 +70,32 @@ export function buildCompleteSpellcasting(
   }
 
   return completeSpellcasting;
+}
+
+/**
+ * Keep the spellcasting a class already has. Cantrips and a known caster's spell list come from
+ * the form. A changed level rebuilds that class's slot table and clamps slots that were in use.
+ */
+export function keepEditedSpellcasting(
+  existing: NonNullable<Character['spellcasting']>,
+  edited: FormSpellcasting | undefined,
+  classSlug: string,
+  level: number,
+  previousLevel: number,
+): Character['spellcasting'] {
+  const next: NonNullable<Character['spellcasting']> = {
+    ...existing,
+    ...(edited ? { ability: edited.ability, cantripsKnown: edited.cantripsKnown } : {}),
+    ...(edited && existing.spellcastingType === 'known' ? { spellsKnown: edited.spellsKnown } : {}),
+  };
+  if (level === previousLevel) return next;
+
+  const slots = normalizeSpellSlots(classSlug, SPELL_SLOTS_BY_CLASS[classSlug]?.[level]);
+  if (!slots.some(count => count > 0)) return next;
+  const used = asNumberList(existing.usedSpellSlots);
+  return {
+    ...next,
+    spellSlots: slots,
+    usedSpellSlots: slots.map((max, index) => Math.min(used[index] ?? 0, max)),
+  };
 }

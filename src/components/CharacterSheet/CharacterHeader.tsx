@@ -5,6 +5,8 @@ import { LayoutSelector } from './LayoutSelector';
 import { findSpeciesByName } from '../../services/dataService';
 import { useSheetPage } from './sheetPageState';
 import { formatClassSummary } from '../../utils/multiclass';
+import { useDiceContext } from '../../hooks';
+import { RollHistoryModal } from '../RollHistory';
 
 interface CharacterHeaderProps {
   character: Character;
@@ -28,6 +30,8 @@ export const CharacterHeader: React.FC<CharacterHeaderProps> = ({
   onOpenDiceTray
 }) => {
   const [rollOnSheet, setRollOnSheet] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const { rollHistory, clearHistory } = useDiceContext();
   const { page, setPage, showSpellsTab } = useSheetPage();
   const variantLabel = character.selectedSpeciesVariant
     ? findSpeciesByName(character.species, character.edition)
@@ -54,7 +58,15 @@ export const CharacterHeader: React.FC<CharacterHeaderProps> = ({
 
         <div className="flex items-center gap-3">
            {/* Dice Rolling Tray Section */}
-           <div className="flex flex-col items-center gap-1" style={{ paddingRight: '160px' }}>
+           <div className="flex flex-col items-center gap-1">
+              <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setHistoryOpen(true)}
+                className="px-3 py-2 bg-indigo-600 hover:bg-indigo-500 rounded-lg transition-colors text-sm font-medium text-white"
+              >
+               Dice History
+             </button>
               <button
                 onClick={() => {
                   if (onOpenDiceTray) {
@@ -67,6 +79,7 @@ export const CharacterHeader: React.FC<CharacterHeaderProps> = ({
                <Dice6 className="w-4 h-4" />
                Dice Rolling Tray
              </button>
+              </div>
              <label className="flex items-center gap-1 text-xs text-theme-tertiary">
                <input
                  type="checkbox"
@@ -129,6 +142,12 @@ export const CharacterHeader: React.FC<CharacterHeaderProps> = ({
           </div>
         </div>
       </div>
+      <RollHistoryModal
+        rolls={rollHistory}
+        onClear={clearHistory}
+        isOpen={historyOpen}
+        onClose={() => setHistoryOpen(false)}
+      />
       {showSpellsTab && (
         <div className="flex gap-1 pt-3" role="tablist" aria-label="Character pages">
           {(['sheet', 'spells'] as const).map(id => (

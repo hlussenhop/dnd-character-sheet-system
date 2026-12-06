@@ -1,5 +1,6 @@
 import type { Character, EquippedItem, MagicItem } from '../types/dnd'
 import { getMagicItemIndexSync } from '../services/magicItems'
+import { armorCustomAcBonus } from './armorCustom'
 
 /** A character attunes to three magic items. Artificer Magic Item Adept, Savant, and Master raise that. */
 const ARTIFICER_SLOTS: { level: number; slots: number }[] = [
@@ -51,8 +52,9 @@ export const sumMagicBonus = (
   return total
 }
 
+/** Magic items plus the player's +1 and other AC edits on worn armor and shields. */
 export const magicAcBonus = (character: Character): number =>
-  sumMagicBonus(character, getMagicItemIndexSync(), 'bonusAc')
+  sumMagicBonus(character, getMagicItemIndexSync(), 'bonusAc') + armorCustomAcBonus(character)
 
 export const magicSavingThrowBonus = (character: Character): number =>
   sumMagicBonus(character, getMagicItemIndexSync(), 'bonusSavingThrow')
@@ -109,6 +111,47 @@ export const setMagicAttunement = (
       ),
     },
   }
+}
+
+/** Attune or end attunement on a weapon or armor row the player marked as needing attunement. */
+export const setGearAttunement = (
+  character: Character,
+  equipmentSlug: string,
+  attuned: boolean,
+): { character: Character; error?: string } => {
+  const row = character.inventory?.find(item => item.equipmentSlug === equipmentSlug && !item.magicItemSlug)
+  if (!row) return { character, error: 'That item is not in the inventory.' }
+  if (
+    attuned &&
+    !row.weaponCustom?.requiresAttunement &&
+    !row.armorCustom?.requiresAttunement &&
+    !row.customItem?.requiresAttunement
+  ) {
+    return { character, error: 'This item does not require attunement.' }
+  }
+  if (attuned && !row.attuned && attunedItemCount(character) >= attunementSlotCount(character)) {
+    const slots = attunementSlotCount(character)
+    return { character, error: `Already attuned to ${slots} item${slots === 1 ? '' : 's'}.` }
+  }
+  return {
+    character: {
+      ...character,
+      inventory: character.inventory?.map(item =>
+        item.equipmentSlug === equipmentSlug && !item.magicItemSlug ? { ...item, attuned } : item,
+      ),
+    },
+  }
+}
+
+/** Keeps the stored armor class in step when a magic item's or edited armor's AC bonus turns on or off. */
+export const withMagicAcChange = (
+  before: Character,
+  after: Character,
+  index: MagicBonusSource[] | null | undefined,
+): Character => {
+  const delta = sumMagicBonus(after, index, 'bonusAc') - sumMagicBonus(before, index, 'bonusAc')
+    + armorCustomAcBonus(after) - armorCustomAcBonus(before)
+  return delta === 0 ? after : { ...after, armorClass: before.armorClass + delta }
 }
 
 const signed = (value: number): string => `${value > 0 ? '+' : ''}${value}`

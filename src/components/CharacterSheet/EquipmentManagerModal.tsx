@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import { X, Search, Package, Sword, Shield, Wrench, Plus, Minus } from 'lucide-react';
+import { X, Search, Package, Sword, Shield, Wrench, Plus, Minus, PencilRuler } from 'lucide-react';
 import { Character, Equipment } from '../../types/dnd';
 import { loadEquipment } from '../../services/dataService';
 
@@ -8,6 +8,7 @@ interface EquipmentManagerModalProps {
   onClose: () => void;
   character: Character;
   onAddItems: (items: { equipmentSlug: string; quantity: number }[]) => void;
+  onCreateCustom: () => void;
 }
 
 interface PendingItem {
@@ -22,7 +23,8 @@ export const EquipmentManagerModal: React.FC<EquipmentManagerModalProps> = ({
   isOpen,
   onClose,
   character,
-  onAddItems
+  onAddItems,
+  onCreateCustom,
 }) => {
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<EquipmentCategoryKey>('all');
@@ -174,19 +176,31 @@ export const EquipmentManagerModal: React.FC<EquipmentManagerModalProps> = ({
 
   return (
     <div className="fixed inset-0 bg-black bg-opacity-75 flex items-center justify-center z-50 p-4">
-      <div className="bg-theme-secondary border border-theme-primary rounded-lg max-w-6xl w-full max-h-[90vh] overflow-hidden">
+      <div className="bg-theme-secondary border border-theme-primary rounded-lg max-w-6xl w-full max-h-[90vh] overflow-hidden flex flex-col">
         {/* Header */}
-        <div className="flex items-center justify-between p-6 border-b border-theme-primary">
+        <div className="flex shrink-0 items-center justify-between gap-3 p-6 border-b border-theme-primary">
           <h2 className="text-2xl font-bold text-theme-primary">Equipment Manager</h2>
-          <button
-            onClick={onClose}
-            className="p-2 hover:bg-theme-tertiary rounded-lg transition-colors"
-          >
-            <X className="w-5 h-5" />
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={onCreateCustom}
+              className="px-3 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg flex items-center gap-2 transition-colors text-sm"
+              title="Make your own item"
+            >
+              <PencilRuler className="w-4 h-4" />
+              Custom Item
+            </button>
+            <button
+              onClick={onClose}
+              className="p-2 hover:bg-theme-tertiary rounded-lg transition-colors"
+              aria-label="Close"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
         </div>
 
-        <div className="flex h-[600px]">
+        <div className="flex min-h-0 max-h-[calc(90vh-11rem)] flex-1 overflow-hidden">
           {/* Main Content */}
           <div className="flex-1 p-6 overflow-y-auto">
             {/* Search and Filters */}
@@ -205,7 +219,7 @@ export const EquipmentManagerModal: React.FC<EquipmentManagerModalProps> = ({
               </div>
 
               {/* Category Tabs */}
-              <div className="flex gap-2 mb-4">
+              <div className="flex flex-wrap gap-2 mb-4">
                 {([
                   { key: 'all', label: 'All', icon: Package },
                   { key: 'weapons', label: 'Weapons', icon: Sword },
@@ -369,7 +383,7 @@ export const EquipmentManagerModal: React.FC<EquipmentManagerModalProps> = ({
         </div>
 
         {/* Footer */}
-        <div className="flex justify-between items-center p-6 border-t border-theme-primary">
+        <div className="flex shrink-0 flex-wrap justify-between items-center gap-3 p-6 border-t border-theme-primary">
           <div className="text-sm text-theme-muted">
             {pendingItems.length > 0 && `${pendingItems.length} item${pendingItems.length !== 1 ? 's' : ''} ready to add`}
           </div>
@@ -383,7 +397,7 @@ export const EquipmentManagerModal: React.FC<EquipmentManagerModalProps> = ({
             <button
               onClick={addPendingItems}
               disabled={pendingItems.length === 0}
-              className={`px-4 py-2 rounded-lg text-white transition-colors ${
+              className={`shrink-0 whitespace-nowrap px-4 py-2 rounded-lg text-white transition-colors ${
                 pendingItems.length > 0
                   ? 'bg-accent-green hover:bg-accent-green-dark'
                   : 'bg-gray-600 cursor-not-allowed'

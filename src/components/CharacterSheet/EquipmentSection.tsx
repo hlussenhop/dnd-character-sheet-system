@@ -1,13 +1,30 @@
 import React from 'react';
-import { Box, Plus, Sparkles } from 'lucide-react';
+import { Box, Plus, Settings, Sparkles } from 'lucide-react';
 import { Character, Equipment } from '../../types/dnd';
 import { loadEquipment } from '../../services/dataService';
 import { EquipmentModal } from './EquipmentModal';
 import { EquipmentManagerModal } from './EquipmentManagerModal';
 import { MagicItemDetailModal } from './MagicItemDetailModal';
 import { MagicItemPickerModal } from './MagicItemPickerModal';
+import { CustomItemModal } from './CustomItemModal';
+import {
+  addCustomItem,
+  equipmentForSlug,
+  setCustomItemQuantity,
+  updateCustomItem,
+} from '../../utils/customItems';
+import { recalculateAC } from '../../services/characterService';
 import { canEquipItem } from '../../utils/equipmentValidation';
 import { asList } from '../../utils/normalizeCharacter';
+import { formatModifier } from '../../utils/formatters';
+import {
+  isMagicWeapon,
+  weaponAttackBonus,
+  weaponCustomization,
+  weaponDamageText,
+  weaponDisplayName,
+  withWeaponCustomization,
+} from '../../utils/weaponAttack';
 import { useMagicItemIndex } from '../../hooks/useMagicItemIndex';
 import {
   addMagicItem,
@@ -15,8 +32,16 @@ import {
   attunementSlotCount,
   removeMagicItem,
   setMagicAttunement,
-  sumMagicBonus,
+  setGearAttunement,
+  withMagicAcChange,
 } from '../../utils/magicItemInventory';
+import {
+  armorAcText,
+  armorCustomization,
+  armorDisplayName,
+  isMagicArmor,
+  withArmorCustomization,
+} from '../../utils/armorCustom';
 
 interface EquipmentSectionProps {
   character: Character;
@@ -53,13 +78,69 @@ export const EquipmentSection: React.FC<EquipmentSectionProps> = ({
   const [magicPickerOpen, setMagicPickerOpen] = React.useState(false);
   const [magicDetailSlug, setMagicDetailSlug] = React.useState<string | null>(null);
   const [attuneError, setAttuneError] = React.useState('');
-  const [filter, setFilter] = React.useState<'all' | 'weapons' | 'armor' | 'gear' | 'equipped' | 'magic'>('all');
+  const [filter, setFilter] = React.useState<'all' | 'weapons' | 'armor' | 'gear' | 'equipped' | 'magic' | 'custom'>('all');
   const [searchTerm, setSearchTerm] = React.useState('');
+  const [openWeaponSettings, setOpenWeaponSettings] = React.useState(false);
+  /** `new` while creating, otherwise the custom row's equipmentSlug. */
+  const [customTarget, setCustomTarget] = React.useState<string | null>(null);
+  const [customError, setCustomError] = React.useState('');
+  const customRow = customTarget && customTarget !== 'new'
+    ? character.inventory?.find(item => item.equipmentSlug === customTarget && item.customItem)
+    : undefined;
+
+  const closeCustom = () => {
+    setCustomTarget(null);
+    setCustomError('');
+  };
+
+  const changeCustomAttunement = (slug: string, attuned: boolean) => {
+    const result = setGearAttunement(character, slug, attuned);
+    if (result.error) {
+      setCustomError(result.error);
+      setAttuneError(result.error);
+      return;
+    }
+    setCustomError('');
+    setAttuneError('');
+    saveInventory(result.character);
+  };
 
   const saveInventory = (next: Character) => {
-    const before = sumMagicBonus(character, magicIndex, 'bonusAc');
-    const after = sumMagicBonus(next, magicIndex, 'bonusAc');
-    onUpdateCharacter({ ...next, armorClass: character.armorClass + (after - before) });
+    onUpdateCharacter(withMagicAcChange(character, next, magicIndex));
+  };
+
+  const saveCustom = (next: Character, slug?: string) => {
+    const synced = withMagicAcChange(character, next, magicIndex);
+    const wornArmor = (value: Character) => Boolean(slug && (
+      value.equippedArmor === slug || (value.equippedWeapons?.includes(slug) && equipmentForSlug(value, slug)?.armor_category === 'Shield')
+    ));
+    onUpdateCharacter(wornArmor(character) || wornArmor(next)
+      ? { ...synced, armorClass: recalculateAC(next) }
+      : synced);
+  };
+
+  const tryEquip = (equipment: Equipment) => {
+    const validation = canEquipItem(character, equipment);
+    if (!validation.canEquip) {
+      setEquipError(validation.reason || 'Cannot equip this item');
+      return;
+    }
+    setEquipError('');
+    if (equipment.armor_category === 'Shield' || equipment.equipment_category === 'Weapon') {
+      onEquipWeapon(character.id, equipment.slug);
+    } else {
+      onEquipArmor(character.id, equipment.slug);
+    }
+  };
+
+  const changeGearAttunement = (slug: string, attuned: boolean) => {
+    const result = setGearAttunement(character, slug, attuned);
+    if (result.error) {
+      setEquipError(result.error);
+      return;
+    }
+    setEquipError('');
+    saveInventory(result.character);
   };
 
   const changeAttunement = (slug: string, attuned: boolean, requiresAttunement: boolean) => {
@@ -72,25 +153,17 @@ export const EquipmentSection: React.FC<EquipmentSectionProps> = ({
     saveInventory(result.character);
   };
 
-  const handleEquipmentClick = (equipment: Equipment) => {
+  const handleEquipmentClick = (equipment: Equipment, settings = false) => {
     setSelectedEquipment(equipment);
+    setOpenWeaponSettings(settings);
     setEquipError('');
   };
 
   const handleEquipFromModal = () => {
     if (!selectedEquipment) return;
 
-    const validation = canEquipItem(character, selectedEquipment);
-    if (!validation.canEquip) {
-      setEquipError(validation.reason || 'Cannot equip this item');
-      return;
-    }
-
-    if (selectedEquipment.equipment_category === 'Armor') {
-      onEquipArmor(character.id, selectedEquipment.slug);
-    } else if (selectedEquipment.equipment_category === 'Weapon') {
-      onEquipWeapon(character.id, selectedEquipment.slug);
-    }
+    tryEquip(selectedEquipment);
+    if (!canEquipItem(character, selectedEquipment).canEquip) return;
 
     setSelectedEquipment(null);
     setEquipError('');
@@ -107,17 +180,19 @@ export const EquipmentSection: React.FC<EquipmentSectionProps> = ({
   // Filter inventory items
   const filteredInventory = (character.inventory || [])
     .filter(item => {
-      const equipment = equipmentData.find(eq => eq.slug === item.equipmentSlug);
-      if (!equipment && !item.magicItemSlug) return false;
+      const equipment = equipmentForSlug(character, item.equipmentSlug);
+      if (!equipment && !item.magicItemSlug && !item.customItem) return false;
       switch (filter) {
+        case 'custom':
+          return Boolean(item.customItem);
         case 'weapons':
           return equipment?.equipment_category === 'Weapon';
         case 'armor':
           return equipment?.equipment_category === 'Armor';
         case 'gear':
-          return equipment?.equipment_category === 'Adventuring Gear' || equipment?.equipment_category === 'Tools';
+          return !item.customItem && (equipment?.equipment_category === 'Adventuring Gear' || equipment?.equipment_category === 'Tools');
         case 'magic':
-          return Boolean(item.magicItemSlug);
+          return Boolean(item.magicItemSlug || item.customItem?.magical);
         case 'equipped':
           return (
             item.equipped ||
@@ -132,7 +207,9 @@ export const EquipmentSection: React.FC<EquipmentSectionProps> = ({
       if (!searchTerm.trim()) return true;
       const equipment = equipmentData.find(eq => eq.slug === item.equipmentSlug);
       const magicName = item.magicItemSlug ? magicBySlug.get(item.magicItemSlug)?.name : undefined;
-      const haystack = `${magicName || equipment?.name || item.equipmentSlug} ${equipment?.equipment_category || ''}`.toLowerCase();
+      const haystack = item.customItem
+        ? `${item.customItem.name} ${item.customItem.category}`.toLowerCase()
+        : `${magicName || equipment?.name || item.equipmentSlug} ${equipment?.equipment_category || ''}`.toLowerCase();
       return haystack.includes(searchTerm.toLowerCase());
     });
 
@@ -149,7 +226,7 @@ export const EquipmentSection: React.FC<EquipmentSectionProps> = ({
     (character.inventory || []).reduce((sum, item) => {
       const eq = equipmentData.find(eq => eq.slug === item.equipmentSlug);
       const magicWeight = item.magicItemSlug ? magicBySlug.get(item.magicItemSlug)?.weight : undefined;
-      const wt = eq?.weight || magicWeight || 0;
+      const wt = item.customItem?.weight || eq?.weight || magicWeight || 0;
       return sum + wt * (item.quantity || 0);
     }, 0);
 
@@ -173,17 +250,17 @@ export const EquipmentSection: React.FC<EquipmentSectionProps> = ({
           <h3 className="text-lg font-bold text-orange-500">
             Inventory ({character.inventory?.length || 0} items)
           </h3>
-          <div className="flex items-center gap-2 flex-wrap justify-end">
+          <div className="flex min-w-0 flex-wrap items-center gap-2 justify-end">
             <input
               type="text"
               placeholder="Search items..."
-              className={`px-3 py-2 rounded-lg border ${textPrimaryClass} ${bgTertiaryClass} ${hoverBgClass} focus:outline-none focus:ring-2 focus:ring-accent-blue/60 text-sm w-full md:w-56`}
+              className={`px-3 py-2 rounded-lg border ${textPrimaryClass} ${bgTertiaryClass} ${hoverBgClass} focus:outline-none focus:ring-2 focus:ring-accent-blue/60 text-sm min-w-0 w-full sm:w-48`}
               onChange={(e) => setSearchTerm(e.target.value)}
               value={searchTerm}
             />
             <button
               onClick={() => setEquipmentManagerOpen(true)}
-              className="px-3 py-2 bg-accent-blue hover:bg-accent-blue-light text-white rounded-lg flex items-center gap-2 transition-colors"
+              className="shrink-0 whitespace-nowrap px-3 py-2 bg-accent-blue hover:bg-accent-blue-light text-white rounded-lg flex items-center gap-2 transition-colors"
               title="Add items to inventory"
             >
               <Plus className="w-4 h-4" />
@@ -191,7 +268,7 @@ export const EquipmentSection: React.FC<EquipmentSectionProps> = ({
             </button>
             <button
               onClick={() => setMagicPickerOpen(true)}
-              className="px-3 py-2 bg-accent-yellow text-cyan-950 rounded-lg flex items-center gap-2 transition-colors"
+              className="shrink-0 whitespace-nowrap px-3 py-2 bg-accent-yellow text-cyan-950 rounded-lg flex items-center gap-2 transition-colors"
               title="Add a magic item"
             >
               <Sparkles className="w-4 h-4" />
@@ -199,7 +276,7 @@ export const EquipmentSection: React.FC<EquipmentSectionProps> = ({
             </button>
           </div>
         </div>
-        {attuneError && <p className="text-sm text-accent-red mb-2">{attuneError}</p>}
+        {(attuneError || equipError) && <p className="text-sm text-accent-red mb-2">{attuneError || equipError}</p>}
 
         <div className="flex flex-wrap gap-2 mb-4">
           {([
@@ -209,19 +286,19 @@ export const EquipmentSection: React.FC<EquipmentSectionProps> = ({
               character.equippedArmor === item.equipmentSlug ||
               character.equippedWeapons?.includes(item.equipmentSlug)
             ).length || 0 },
-            { key: 'weapons' as const, label: 'Weapons', count: character.inventory?.filter(item => {
-              const equipment = equipmentData.find(eq => eq.slug === item.equipmentSlug);
-              return equipment?.equipment_category === 'Weapon';
-            }).length || 0 },
-            { key: 'armor' as const, label: 'Armor', count: character.inventory?.filter(item => {
-              const equipment = equipmentData.find(eq => eq.slug === item.equipmentSlug);
-              return equipment?.equipment_category === 'Armor';
-            }).length || 0 },
+            { key: 'weapons' as const, label: 'Weapons', count: character.inventory?.filter(item =>
+              equipmentForSlug(character, item.equipmentSlug)?.equipment_category === 'Weapon'
+            ).length || 0 },
+            { key: 'armor' as const, label: 'Armor', count: character.inventory?.filter(item =>
+              equipmentForSlug(character, item.equipmentSlug)?.equipment_category === 'Armor'
+            ).length || 0 },
             { key: 'gear' as const, label: 'Gear/Tools', count: character.inventory?.filter(item => {
-              const equipment = equipmentData.find(eq => eq.slug === item.equipmentSlug);
+              if (item.customItem) return false;
+              const equipment = equipmentForSlug(character, item.equipmentSlug);
               return equipment?.equipment_category === 'Adventuring Gear' || equipment?.equipment_category === 'Tools';
             }).length || 0 },
-            { key: 'magic' as const, label: 'Magic', count: character.inventory?.filter(item => item.magicItemSlug).length || 0 }
+            { key: 'magic' as const, label: 'Magic', count: character.inventory?.filter(item => item.magicItemSlug || item.customItem?.magical).length || 0 },
+            { key: 'custom' as const, label: 'Custom', count: character.inventory?.filter(item => item.customItem).length || 0 }
           ] as const).map(({ key, label, count }) => (
             <button
               key={key}
@@ -248,178 +325,195 @@ export const EquipmentSection: React.FC<EquipmentSectionProps> = ({
             </p>
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-2 max-h-[420px] overflow-y-auto pr-1">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 max-h-[520px] overflow-y-auto pr-1">
             {filteredInventory.map((item, idx) => {
-              const equipment = equipmentData.find(eq => eq.slug === item.equipmentSlug);
+              const equipment = item.customItem
+                ? equipmentForSlug(character, item.equipmentSlug)
+                : equipmentData.find(eq => eq.slug === item.equipmentSlug);
               const magic = item.magicItemSlug ? magicBySlug.get(item.magicItemSlug) : undefined;
               const isWeapon = equipment?.weapon_category !== undefined;
+              const isArmor = equipment?.equipment_category === 'Armor';
+              const isShield = equipment?.armor_category === 'Shield';
               const isMastered = asList<string>(character.weaponMastery).includes(item.equipmentSlug);
               const masteryProperty = equipment?.mastery;
-              const itemWeight = (equipment?.weight || magic?.weight || 0) * (item.quantity || 0);
+              const custom = item.customItem;
+              const itemWeight = (custom?.weight || equipment?.weight || magic?.weight || 0) * (item.quantity || 0);
               const slotsLeft = attunementSlotCount(character) - attunedItemCount(character);
+              const displayName = equipment && (isWeapon || isArmor)
+                ? (isWeapon ? weaponDisplayName(character, equipment) : armorDisplayName(character, equipment))
+                : custom
+                  ? custom.name
+                  : item.magicItemSlug
+                    ? (magic?.name || item.magicItemSlug)
+                    : equipment
+                      ? equipment.name
+                      : (item.trinket?.short_name || item.equipmentSlug);
+              const openDetails = () => {
+                if (custom) setCustomTarget(item.equipmentSlug);
+                else if (item.magicItemSlug) setMagicDetailSlug(item.magicItemSlug);
+                else if (equipment) handleEquipmentClick(equipment);
+              };
+              const stats = [
+                custom && !isWeapon && !isArmor ? custom.category : magic ? magic.itemType : equipment?.equipment_category,
+                isWeapon && equipment ? `${formatModifier(weaponAttackBonus(character, equipment))} to hit` : null,
+                isWeapon && equipment ? weaponDamageText(character, equipment) : null,
+                equipment?.weapon_range,
+                isArmor && equipment ? `AC ${armorAcText(character, equipment)}` : null,
+                !isWeapon && !isArmor && custom?.valueGp ? `${custom.valueGp} gp` : null,
+                `${Math.round(itemWeight * 100) / 100} lb`,
+              ].filter(Boolean);
+              const actionClass = 'px-2.5 py-1 rounded-md text-xs font-medium transition-colors';
+              const canEquip = Boolean(equipment?.equipable && (
+                equipment.equipment_category === 'Weapon' || equipment.equipment_category === 'Armor'
+              ));
+              const equipOrClear = () => {
+                if (item.equipped) {
+                  setEquipError('');
+                  onUnequipItem(character.id, item.equipmentSlug);
+                } else if (equipment) tryEquip(equipment);
+              };
+              const openSettings = () => {
+                if (custom) setCustomTarget(item.equipmentSlug);
+                else if (item.magicItemSlug) setMagicDetailSlug(item.magicItemSlug);
+                else if (equipment) handleEquipmentClick(equipment, isWeapon || isArmor);
+              };
+              const needsAttunement = Boolean(magic?.attunement || custom?.requiresAttunement);
+              const showBadges = custom || item.equipped || item.attuned || item.trinket || magic || (isWeapon && (isMagicWeapon(character, item.equipmentSlug) || (isMastered && masteryProperty))) || (isArmor && isMagicArmor(character, item.equipmentSlug));
 
               return (
                 <div
                   key={idx}
-                  className={`${bgTertiaryClass} p-3 rounded-lg ${hoverBgClass} transition-all border border-theme-border/60 shadow-sm`}
+                  className={`${bgTertiaryClass} p-3 rounded-lg border shadow-sm flex flex-col gap-2 ${
+                    item.equipped ? 'border-accent-green/60' : 'border-theme-border/60'
+                  }`}
                 >
                   <div className="flex items-start justify-between gap-2">
-                    <div className="flex-grow min-w-0 space-y-1">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        {item.magicItemSlug ? (
-                          <button
-                            onClick={() => setMagicDetailSlug(item.magicItemSlug || null)}
-                            className={`font-semibold ${textPrimaryClass} hover:text-orange-300 transition-colors text-left`}
-                          >
-                            {magic?.name || item.magicItemSlug}
-                          </button>
-                        ) : equipment ? (
-                          <button
-                            onClick={() => handleEquipmentClick(equipment)}
-                            className={`font-semibold ${textPrimaryClass} hover:text-orange-300 transition-colors text-left`}
-                          >
-                            {equipment.name}
-                          </button>
-                        ) : (
-                          <span className={`font-semibold ${textPrimaryClass} text-left`}>
-                            {item.trinket?.short_name || item.equipmentSlug}
-                          </span>
-                        )}
-                        {item.equipped && <span className="text-[11px] bg-accent-green/20 border border-accent-green/40 text-accent-green px-2 py-0.5 rounded">Equipped</span>}
-                        {magic && (
-                          <span className="text-[11px] bg-accent-yellow/20 border border-accent-yellow/40 text-accent-yellow-light px-2 py-0.5 rounded capitalize">
-                            {magic.rarity}
-                          </span>
-                        )}
-                        {item.attuned && <span className="text-[11px] bg-accent-yellow/30 border border-accent-yellow/50 text-accent-yellow-light px-2 py-0.5 rounded">Attuned</span>}
-                        {item.trinket && <span className="text-[11px] bg-purple-600/20 border border-purple-500/40 text-purple-100 px-2 py-0.5 rounded">Trinket</span>}
-                        {isWeapon && isMastered && masteryProperty && (
-                          <span
-                            className="text-[11px] bg-amber-900/30 border border-amber-500/50 text-amber-200 px-2 py-0.5 rounded flex items-center gap-1"
-                            title={`Mastery: ${masteryProperty.name}`}
-                          >
-                            {masteryProperty.name}
-                          </span>
-                        )}
-                        <span className={`text-[11px] px-2 py-0.5 rounded-full border border-theme-border/60 ${textMutedClass}`}>
-                          ×{item.quantity}
-                        </span>
-                      </div>
-                      <div className={`text-xs ${textMutedClass} flex items-center gap-3 flex-wrap`}>
-                        <span>{magic ? `${magic.itemType}${magic.attunement ? ' · Attunement' : ''}` : (equipment?.equipment_category || 'Item')}</span>
-                        <span>Weight: {itemWeight} lb</span>
-                        {equipment?.weapon_range && <span>{equipment.weapon_range}</span>}
-                        {equipment?.armor_category && <span>{equipment.armor_category}</span>}
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-2 flex-shrink-0">
-                      <div className="flex gap-1">
-                        {/* Equip/Unequip buttons */}
-                        {magic?.attunement && item.magicItemSlug && (
-                          <button
-                            onClick={() => changeAttunement(item.magicItemSlug as string, !item.attuned, true)}
-                            disabled={!item.attuned && slotsLeft <= 0}
-                            className={`px-2 py-0.5 rounded text-xs transition-colors disabled:opacity-40 ${
-                              item.attuned
-                                ? 'bg-accent-red hover:bg-accent-red-light text-white'
-                                : 'bg-accent-yellow text-cyan-950'
-                            }`}
-                          >
-                            {item.attuned ? 'End' : 'Attune'}
-                          </button>
-                        )}
-                        {equipment && equipment.equipable && (
-                          <>
-                            {equipment.equipment_category === 'Armor' && equipment.armor_category !== 'Shield' && (
-                              <button
-                                onClick={() => {
-                                  if (item.equipped) {
-                                    onUnequipItem(character.id, item.equipmentSlug);
-                                  } else {
-                                    onEquipArmor(character.id, item.equipmentSlug);
-                                  }
-                                }}
-                                className={`px-2 py-0.5 rounded text-xs transition-colors ${
-                                  item.equipped
-                                    ? 'bg-accent-red hover:bg-accent-red-light text-white'
-                                    : 'bg-accent-green hover:bg-accent-green-dark text-white'
-                                }`}
-                                title={item.equipped ? 'Unequip armor' : 'Equip armor'}
-                              >
-                                {item.equipped ? 'Unequip' : 'Equip'}
-                              </button>
-                            )}
-                            {equipment.equipment_category === 'Weapon' && (
-                              <button
-                                onClick={() => {
-                                  if (item.equipped) {
-                                    onUnequipItem(character.id, item.equipmentSlug);
-                                  } else {
-                                    onEquipWeapon(character.id, item.equipmentSlug);
-                                  }
-                                }}
-                                className={`px-2 py-0.5 rounded text-xs transition-colors ${
-                                  item.equipped
-                                    ? 'bg-accent-red hover:bg-accent-red-light text-white'
-                                    : 'bg-accent-blue hover:bg-accent-blue-dark text-white'
-                                }`}
-                                title={item.equipped ? 'Unequip weapon' : 'Equip weapon'}
-                              >
-                                {item.equipped ? 'Unequip' : 'Equip'}
-                              </button>
-                            )}
-                            {equipment.armor_category === 'Shield' && (
-                              <button
-                                onClick={() => {
-                                  if (item.equipped) {
-                                    onUnequipItem(character.id, item.equipmentSlug);
-                                  } else {
-                                    onEquipWeapon(character.id, item.equipmentSlug);
-                                  }
-                                }}
-                                className={`px-2 py-0.5 rounded text-xs transition-colors ${
-                                  item.equipped
-                                    ? 'bg-accent-red hover:bg-accent-red-light text-white'
-                                    : 'bg-accent-purple hover:bg-accent-purple-dark text-white'
-                                }`}
-                                title={item.equipped ? 'Unequip shield' : 'Equip shield'}
-                              >
-                                {item.equipped ? 'Unequip' : 'Equip'}
-                              </button>
-                            )}
-                          </>
-                        )}
-                      </div>
-                      {/* Quantity adjustment buttons */}
-                      <div className="flex flex-col gap-1">
-                        <div className="flex items-center gap-1">
-                          <button
-                            onClick={() => {
-                              if (item.magicItemSlug) saveInventory(addMagicItem(character, item.magicItemSlug));
-                              else onAddItem(character.id, item.equipmentSlug, 1);
-                            }}
-                            className="w-5 h-5 bg-green-600 hover:bg-green-700 text-white rounded flex items-center justify-center text-xs font-bold"
-                            title="Add 1 to inventory"
-                          >
-                            +
-                          </button>
-                          <button
-                            onClick={() => {
-                              if (item.magicItemSlug) saveInventory(removeMagicItem(character, item.magicItemSlug, 1));
-                              else onRemoveItem(character.id, item.equipmentSlug, 1);
-                            }}
-                            className="w-5 h-5 bg-red-600 hover:bg-red-700 text-white rounded flex items-center justify-center text-xs font-bold"
-                            title={item.quantity > 1 ? 'Use/consume 1 (reduce quantity)' : 'Remove from inventory'}
-                          >
-                            −
-                          </button>
-                        </div>
-                        <div className={`text-xs ${textMutedClass} text-center`}>
-                          {item.quantity > 1 ? 'Use' : 'Remove'}
-                        </div>
-                      </div>
+                    <button
+                      type="button"
+                      onClick={openDetails}
+                      className={`font-semibold text-left leading-snug hover:text-orange-300 transition-colors ${textPrimaryClass}`}
+                    >
+                      {displayName}
+                    </button>
+                    <div className="flex items-center gap-1 shrink-0">
+                      {item.quantity > 1 && (
+                        <span className={`text-xs font-semibold ${textMutedClass}`}>×{item.quantity}</span>
+                      )}
+                      {!canEquip && (
+                        <button
+                          type="button"
+                          onClick={openSettings}
+                          className={`p-1 rounded-md ${hoverBgClass} ${textMutedClass}`}
+                          title="Item settings"
+                          aria-label={`${displayName} settings`}
+                        >
+                          <Settings className="w-4 h-4" />
+                        </button>
+                      )}
                     </div>
                   </div>
+
+                  <p className={`text-xs ${textMutedClass}`}>{stats.join(' · ')}</p>
+
+                  {custom?.description && (
+                    <p className={`text-xs ${textMutedClass} line-clamp-2 whitespace-pre-line`}>{custom.description}</p>
+                  )}
+
+                  {showBadges && <div className="flex flex-wrap gap-1">
+                    {custom && <span className="text-[11px] bg-emerald-600/20 border border-emerald-500/40 text-emerald-200 px-2 py-0.5 rounded">Custom</span>}
+                    {custom?.magical && (
+                      <span className="text-[11px] bg-indigo-600/20 border border-indigo-400/50 text-indigo-100 px-2 py-0.5 rounded capitalize">
+                        {custom.rarity ? `Magical · ${custom.rarity}` : 'Magical'}
+                      </span>
+                    )}
+                    {item.equipped && <span className="text-[11px] bg-accent-green/20 border border-accent-green/40 text-accent-green px-2 py-0.5 rounded">Equipped</span>}
+                    {((isWeapon && isMagicWeapon(character, item.equipmentSlug)) || (isArmor && isMagicArmor(character, item.equipmentSlug))) && (
+                      <span className="text-[11px] bg-indigo-600/20 border border-indigo-400/50 text-indigo-100 px-2 py-0.5 rounded">Magical</span>
+                    )}
+                    {magic && (
+                      <span className="text-[11px] bg-accent-yellow/20 border border-accent-yellow/40 text-accent-yellow-light px-2 py-0.5 rounded capitalize">
+                        {magic.rarity}
+                      </span>
+                    )}
+                    {needsAttunement && !item.attuned && (
+                      <span className={`text-[11px] px-2 py-0.5 rounded border border-theme-border/60 ${textMutedClass}`}>Needs attunement</span>
+                    )}
+                    {item.attuned && <span className="text-[11px] bg-accent-yellow/30 border border-accent-yellow/50 text-accent-yellow-light px-2 py-0.5 rounded">Attuned</span>}
+                    {item.trinket && <span className="text-[11px] bg-purple-600/20 border border-purple-500/40 text-purple-100 px-2 py-0.5 rounded">Trinket</span>}
+                    {isWeapon && isMastered && masteryProperty && (
+                      <span className="text-[11px] bg-amber-900/30 border border-amber-500/50 text-amber-200 px-2 py-0.5 rounded" title={`Mastery: ${masteryProperty.name}`}>
+                        {masteryProperty.name}
+                      </span>
+                    )}
+                  </div>}
+
+                  {(canEquip || needsAttunement) && (
+                  <div className="mt-auto flex items-center justify-between gap-2 pt-1">
+                    <div className="flex flex-wrap gap-1">
+                      {canEquip && (
+                        <button
+                          type="button"
+                          onClick={openSettings}
+                          className={`${actionClass} ${hoverBgClass} ${textMutedClass} inline-flex items-center gap-1`}
+                          title="Item settings"
+                          aria-label={`${displayName} settings`}
+                        >
+                          <Settings className="w-3.5 h-3.5" />
+                          Settings
+                        </button>
+                      )}
+                      {equipment?.equipable && equipment.equipment_category === 'Armor' && !isShield && (
+                        <button
+                          type="button"
+                          onClick={equipOrClear}
+                          className={`${actionClass} text-white ${item.equipped ? 'bg-accent-red hover:bg-accent-red-light' : 'bg-accent-green hover:bg-accent-green-dark'}`}
+                        >
+                          {item.equipped ? 'Unequip' : 'Equip'}
+                        </button>
+                      )}
+                      {equipment?.equipable && equipment.equipment_category === 'Weapon' && (
+                        <button
+                          type="button"
+                          onClick={equipOrClear}
+                          className={`${actionClass} text-white ${item.equipped ? 'bg-accent-red hover:bg-accent-red-light' : 'bg-accent-blue hover:bg-accent-blue-dark'}`}
+                        >
+                          {item.equipped ? 'Unequip' : 'Equip'}
+                        </button>
+                      )}
+                      {equipment?.equipable && isShield && (
+                        <button
+                          type="button"
+                          onClick={equipOrClear}
+                          className={`${actionClass} text-white ${item.equipped ? 'bg-accent-red hover:bg-accent-red-light' : 'bg-accent-purple hover:bg-accent-purple-dark'}`}
+                        >
+                          {item.equipped ? 'Unequip' : 'Equip'}
+                        </button>
+                      )}
+                      {magic?.attunement && item.magicItemSlug && (
+                        <button
+                          type="button"
+                          onClick={() => changeAttunement(item.magicItemSlug as string, !item.attuned, true)}
+                          disabled={!item.attuned && slotsLeft <= 0}
+                          className={`${actionClass} disabled:opacity-40 ${item.attuned ? 'bg-accent-red text-white hover:bg-accent-red-light' : 'bg-accent-yellow text-cyan-950'}`}
+                          title={item.attuned ? 'End attunement' : slotsLeft <= 0 ? 'No attunement slots left' : 'Attune'}
+                        >
+                          {item.attuned ? 'End' : 'Attune'}
+                        </button>
+                      )}
+                      {custom?.requiresAttunement && (
+                        <button
+                          type="button"
+                          onClick={() => changeCustomAttunement(item.equipmentSlug, !item.attuned)}
+                          disabled={!item.attuned && slotsLeft <= 0}
+                          className={`${actionClass} disabled:opacity-40 ${item.attuned ? 'bg-accent-red text-white hover:bg-accent-red-light' : 'bg-accent-yellow text-cyan-950'}`}
+                          title={item.attuned ? 'End attunement' : slotsLeft <= 0 ? 'No attunement slots left' : 'Attune'}
+                        >
+                          {item.attuned ? 'End' : 'Attune'}
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                  )}
                 </div>
               );
             })}
@@ -428,10 +522,48 @@ export const EquipmentSection: React.FC<EquipmentSectionProps> = ({
       </div>
 
       <EquipmentModal
+        key={`${selectedEquipment?.slug ?? 'none'}-${openWeaponSettings}`}
         equipment={selectedEquipment}
         isOpen={selectedEquipment !== null}
+        startEditing={openWeaponSettings}
+        weaponCustom={selectedEquipment ? weaponCustomization(character, selectedEquipment.slug) : undefined}
+        onSaveWeaponCustom={
+          selectedEquipment?.equipment_category === 'Weapon' &&
+          character.inventory?.some(item => item.equipmentSlug === selectedEquipment.slug && !item.magicItemSlug)
+            ? custom => onUpdateCharacter(withWeaponCustomization(character, selectedEquipment.slug, custom))
+            : undefined
+        }
+        weaponSummary={selectedEquipment?.equipment_category === 'Weapon' ? {
+          name: weaponDisplayName(character, selectedEquipment),
+          toHit: formatModifier(weaponAttackBonus(character, selectedEquipment)),
+          damage: weaponDamageText(character, selectedEquipment),
+        } : undefined}
+        attuned={Boolean(selectedEquipment && character.inventory?.some(item =>
+          item.equipmentSlug === selectedEquipment.slug && !item.magicItemSlug && item.attuned))}
+        armorCustom={selectedEquipment ? armorCustomization(character, selectedEquipment.slug) : undefined}
+        onSaveArmorCustom={
+          selectedEquipment?.equipment_category === 'Armor' &&
+          character.inventory?.some(item => item.equipmentSlug === selectedEquipment.slug && !item.magicItemSlug)
+            ? custom => saveInventory(withArmorCustomization(character, selectedEquipment.slug, custom))
+            : undefined
+        }
+        armorSummary={selectedEquipment?.equipment_category === 'Armor' ? {
+          name: armorDisplayName(character, selectedEquipment),
+          ac: armorAcText(character, selectedEquipment),
+        } : undefined}
+        canAttune={attunementSlotCount(character) > attunedItemCount(character)}
+        onToggleAttunement={
+          selectedEquipment && (
+            selectedEquipment.equipment_category === 'Armor'
+              ? armorCustomization(character, selectedEquipment.slug)?.requiresAttunement
+              : weaponCustomization(character, selectedEquipment.slug)?.requiresAttunement
+          )
+            ? attuned => changeGearAttunement(selectedEquipment.slug, attuned)
+            : undefined
+        }
         onClose={() => {
           setSelectedEquipment(null);
+          setOpenWeaponSettings(false);
           setEquipError('');
         }}
         onEquip={selectedEquipment && selectedEquipment.equipable ? handleEquipFromModal : undefined}
@@ -444,6 +576,33 @@ export const EquipmentSection: React.FC<EquipmentSectionProps> = ({
         }
         canEquip={selectedEquipment ? canEquipItem(character, selectedEquipment).canEquip : true}
         equipError={equipError}
+        quantity={selectedEquipment
+          ? character.inventory?.find(item => item.equipmentSlug === selectedEquipment.slug && !item.magicItemSlug)?.quantity
+          : undefined}
+        edition={character.edition}
+        packContents={selectedEquipment?.contents?.length
+          ? (character.inventory?.find(item => item.equipmentSlug === selectedEquipment.slug && !item.magicItemSlug)?.contents
+            ?? selectedEquipment.contents)
+          : undefined}
+        onChangePackContents={selectedEquipment?.contents?.length ? contents => {
+          const row = character.inventory?.find(item => item.equipmentSlug === selectedEquipment.slug && !item.magicItemSlug);
+          if (!row) return;
+          saveInventory({
+            ...character,
+            inventory: (character.inventory || []).map(item =>
+              item === row ? { ...item, contents } : item,
+            ),
+          });
+        } : undefined}
+        onAddOne={selectedEquipment ? () => onAddItem(character.id, selectedEquipment.slug, 1) : undefined}
+        onRemoveOne={selectedEquipment ? () => {
+          const row = character.inventory?.find(item => item.equipmentSlug === selectedEquipment.slug && !item.magicItemSlug);
+          onRemoveItem(character.id, selectedEquipment.slug, 1);
+          if (!row || row.quantity <= 1) {
+            setSelectedEquipment(null);
+            setOpenWeaponSettings(false);
+          }
+        } : undefined}
       />
 
       <EquipmentManagerModal
@@ -458,6 +617,10 @@ export const EquipmentSection: React.FC<EquipmentSectionProps> = ({
           });
           setEquipmentManagerOpen(false);
         }}
+        onCreateCustom={() => {
+          setEquipmentManagerOpen(false);
+          setCustomTarget('new');
+        }}
       />
 
       <MagicItemPickerModal
@@ -467,6 +630,32 @@ export const EquipmentSection: React.FC<EquipmentSectionProps> = ({
         onAdd={item => saveInventory(addMagicItem(character, item.slug))}
       />
 
+      {customTarget && (customTarget === 'new' || customRow) && (
+        <CustomItemModal
+          key={customTarget}
+          item={customRow?.customItem}
+          quantity={customRow?.quantity}
+          attuned={Boolean(customRow?.attuned)}
+          canAttune={attunementSlotCount(character) > attunedItemCount(character)}
+          error={customError}
+          onClose={closeCustom}
+          onSave={(next, quantity) => {
+            if (customRow) {
+              const updated = updateCustomItem(character, customRow.equipmentSlug, next);
+              saveCustom(setCustomItemQuantity(updated, customRow.equipmentSlug, quantity), customRow.equipmentSlug);
+            } else {
+              saveCustom(addCustomItem(character, next, quantity));
+            }
+            closeCustom();
+          }}
+          onDelete={customRow ? () => {
+            saveCustom(setCustomItemQuantity(character, customRow.equipmentSlug, 0), customRow.equipmentSlug);
+            closeCustom();
+          } : undefined}
+          onToggleAttunement={customRow ? attuned => changeCustomAttunement(customRow.equipmentSlug, attuned) : undefined}
+        />
+      )}
+
       <MagicItemDetailModal
         slug={magicDetailSlug}
         attuned={character.inventory?.some(item => item.magicItemSlug === magicDetailSlug && item.attuned)}
@@ -474,6 +663,15 @@ export const EquipmentSection: React.FC<EquipmentSectionProps> = ({
         onClose={() => setMagicDetailSlug(null)}
         onAttune={magicDetailSlug ? () => changeAttunement(magicDetailSlug, true, true) : undefined}
         onEndAttunement={magicDetailSlug ? () => changeAttunement(magicDetailSlug, false, true) : undefined}
+        quantity={magicDetailSlug
+          ? character.inventory?.find(item => item.magicItemSlug === magicDetailSlug)?.quantity
+          : undefined}
+        onAddOne={magicDetailSlug ? () => saveInventory(addMagicItem(character, magicDetailSlug)) : undefined}
+        onRemoveOne={magicDetailSlug ? () => {
+          const row = character.inventory?.find(item => item.magicItemSlug === magicDetailSlug);
+          saveInventory(removeMagicItem(character, magicDetailSlug, 1));
+          if (!row || row.quantity <= 1) setMagicDetailSlug(null);
+        } : undefined}
       />
     </div>
   );

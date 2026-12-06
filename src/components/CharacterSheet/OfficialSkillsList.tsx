@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Character, SkillName } from '../../types/dnd';
 import { createSkillRoll, createAdvantageRoll, createDisadvantageRoll, DiceRoll } from '../../services/diceService';
 import { formatModifier } from '../../utils/formatters';
+import { cycleSkillTraining, skillTraining, withSkillTraining } from '../../utils/skillTraining';
 
 interface OfficialSkillsListProps {
   character: Character;
@@ -11,6 +12,7 @@ interface OfficialSkillsListProps {
     details?: Array<{ value: number; kept: boolean; critical?: 'success' | 'failure' }>
   }) => void;
   onDiceRoll: (roll: DiceRoll) => void;
+  onUpdateCharacter?: (character: Character) => void;
 }
 
 type RollType = 'normal' | 'advantage' | 'disadvantage';
@@ -24,9 +26,16 @@ interface SkillRowProps {
     details?: Array<{ value: number; kept: boolean; critical?: 'success' | 'failure' }>
   }) => void;
   onDiceRoll: (roll: DiceRoll) => void;
+  onCycleTraining?: () => void;
 }
 
-const SkillRow: React.FC<SkillRowProps> = ({ name, skill, setRollResult, onDiceRoll }) => {
+const trainingTitle = (skill: { proficient: boolean; expertise?: boolean }): string => {
+  if (skill.expertise) return 'Expertise. Click to clear.';
+  if (skill.proficient) return 'Proficient. Click for expertise.';
+  return 'Not proficient. Click to add proficiency.';
+};
+
+const SkillRow: React.FC<SkillRowProps> = ({ name, skill, setRollResult, onDiceRoll, onCycleTraining }) => {
   const [showMenu, setShowMenu] = useState(false);
   const [rollType, setRollType] = useState<RollType>('normal');
 
@@ -78,28 +87,34 @@ const SkillRow: React.FC<SkillRowProps> = ({ name, skill, setRollResult, onDiceR
 
   return (
     <div className="relative">
-      <button
-        onClick={() => handleRoll()}
-        onContextMenu={(e) => {
-          e.preventDefault();
-          setShowMenu(!showMenu);
-        }}
-        className="flex items-center gap-2 px-2 py-0.5 hover:bg-[#8b4513]/10 rounded-sm transition-colors cursor-pointer w-full group"
-        title={`Roll ${skillLabel} check (${rollType}) - Right-click for options`}
-      >
-        {/* Proficiency circle */}
-        <div className="w-3.5 h-3.5 rounded-full border-2 border-[#1e140a] flex items-center justify-center flex-shrink-0 bg-[#fcf6e3]">
+      <div className="flex items-center gap-2 px-2 py-0.5 hover:bg-[#8b4513]/10 rounded-sm transition-colors w-full group">
+        <button
+          type="button"
+          onClick={onCycleTraining}
+          disabled={!onCycleTraining}
+          className="relative w-3.5 h-3.5 rounded-full border-2 border-[#1e140a] flex items-center justify-center flex-shrink-0 bg-[#fcf6e3] disabled:cursor-default"
+          title={trainingTitle(skill)}
+          aria-label={`${skillLabel} proficiency`}
+        >
           {skill.expertise ? (
-            // Double-filled for expertise (◉)
             <>
               <div className="w-2.5 h-2.5 rounded-full bg-[#1e140a]" />
               <div className="absolute w-1 h-1 rounded-full bg-[#fcf6e3]" />
             </>
           ) : skill.proficient ? (
-            // Filled for proficiency (●)
             <div className="w-2.5 h-2.5 rounded-full bg-[#1e140a]" />
           ) : null}
-        </div>
+        </button>
+        <button
+          type="button"
+          onClick={() => handleRoll()}
+          onContextMenu={(e) => {
+            e.preventDefault();
+            setShowMenu(!showMenu);
+          }}
+          className="flex flex-1 items-center gap-2 cursor-pointer min-w-0"
+          title={`Roll ${skillLabel} check (${rollType}) - Right-click for options`}
+        >
 
         {/* Roll indicator */}
         {getRollIcon() && (
@@ -115,7 +130,8 @@ const SkillRow: React.FC<SkillRowProps> = ({ name, skill, setRollResult, onDiceR
         <span className="text-sm font-bold font-cinzel text-[#3d2817] tabular-nums">
           {formatModifier(skill.value)}
         </span>
-      </button>
+        </button>
+      </div>
 
       {/* Right-click menu */}
       {showMenu && (
@@ -174,20 +190,27 @@ export const OfficialSkillsList: React.FC<OfficialSkillsListProps> = ({
   character,
   setRollResult,
   onDiceRoll,
+  onUpdateCharacter,
 }) => {
   const skills = Object.entries(character.skills) as [SkillName, { value: number; proficient: boolean; expertise?: boolean }][];
 
   return (
     <div className="space-y-0.5">
-      {skills.sort((a, b) => a[0].localeCompare(b[0])).map(([name, skill]) => (
-        <SkillRow
-          key={name}
-          name={name}
-          skill={skill}
-          setRollResult={setRollResult}
-          onDiceRoll={onDiceRoll}
-        />
-      ))}
+      {skills.sort((a, b) => a[0].localeCompare(b[0])).map(([name, skill]) => {
+        const training = skillTraining(character, name);
+        return (
+          <SkillRow
+            key={name}
+            name={name}
+            skill={{ ...skill, proficient: training !== 'none', expertise: training === 'expertise' }}
+            setRollResult={setRollResult}
+            onDiceRoll={onDiceRoll}
+            onCycleTraining={onUpdateCharacter
+              ? () => onUpdateCharacter(withSkillTraining(character, name, cycleSkillTraining(training)))
+              : undefined}
+          />
+        );
+      })}
     </div>
   );
 };

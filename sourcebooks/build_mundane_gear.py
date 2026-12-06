@@ -244,6 +244,127 @@ def capacity_of(raw) -> str | None:
     return 'Holds ' + ' and '.join(parts) if parts else None
 
 
+def item(slug: str, name: str, quantity: int = 1) -> dict:
+    return {'item_index': slug, 'item_name': name, 'quantity': quantity}
+
+
+# The source lists only the counted pieces. These are the full pack contents.
+PACK_CONTENTS: dict[tuple[str, int], list[dict]] = {
+    ("Burglar's Pack", 2014): [
+        item('backpack-2014', 'Backpack'),
+        item('ball-bearings-bag-of-1-000', 'Ball Bearings (bag of 1,000)'),
+        item('string', 'String'),
+        item('bell-2014', 'Bell'),
+        item('candle-2014', 'Candle', 5),
+        item('crowbar-2014', 'Crowbar'),
+        item('hammer-2014', 'Hammer'),
+        item('piton', 'Piton', 10),
+        item('hooded-lantern-2014', 'Hooded Lantern'),
+        item('oil-flask-2014', 'Oil (flask)', 2),
+        item('rations-1-day-2014', 'Rations (1 day)', 5),
+        item('tinderbox-2014', 'Tinderbox'),
+        item('waterskin-2014', 'Waterskin'),
+        item('hempen-rope-50-feet-2014', 'Hempen Rope (50 feet)'),
+    ],
+    ("Diplomat's Pack", 2014): [
+        item('chest-2014', 'Chest'),
+        item('map-or-scroll-case-2014', 'Map or Scroll Case', 2),
+        item('fine-clothes-2014', 'Fine Clothes'),
+        item('ink-1-ounce-bottle-2014', 'Ink (1-ounce bottle)'),
+        item('ink-pen-2014', 'Ink Pen'),
+        item('lamp-2014', 'Lamp'),
+        item('oil-flask-2014', 'Oil (flask)', 2),
+        item('paper-one-sheet-2014', 'Paper (one sheet)', 5),
+        item('perfume-vial-2014', 'Perfume (vial)'),
+        item('sealing-wax-2014', 'Sealing Wax'),
+        item('soap-2014', 'Soap'),
+    ],
+    ("Dungeoneer's Pack", 2014): [
+        item('backpack-2014', 'Backpack'),
+        item('crowbar-2014', 'Crowbar'),
+        item('hammer-2014', 'Hammer'),
+        item('piton', 'Piton', 10),
+        item('torch-2014', 'Torch', 10),
+        item('tinderbox-2014', 'Tinderbox'),
+        item('rations-1-day-2014', 'Rations (1 day)', 10),
+        item('waterskin-2014', 'Waterskin'),
+        item('hempen-rope-50-feet-2014', 'Hempen Rope (50 feet)'),
+    ],
+    ("Entertainer's Pack", 2014): [
+        item('backpack-2014', 'Backpack'),
+        item('bedroll-2014', 'Bedroll'),
+        item('costume-clothes', 'Costume Clothes', 2),
+        item('candle-2014', 'Candle', 5),
+        item('rations-1-day-2014', 'Rations (1 day)', 5),
+        item('waterskin-2014', 'Waterskin'),
+        item('disguise-kit-2014', 'Disguise Kit'),
+    ],
+    ("Explorer's Pack", 2014): [
+        item('backpack-2014', 'Backpack'),
+        item('bedroll-2014', 'Bedroll'),
+        item('mess-kit-2014', 'Mess Kit'),
+        item('tinderbox-2014', 'Tinderbox'),
+        item('torch-2014', 'Torch', 10),
+        item('rations-1-day-2014', 'Rations (1 day)', 10),
+        item('waterskin-2014', 'Waterskin'),
+        item('hempen-rope-50-feet-2014', 'Hempen Rope (50 feet)'),
+    ],
+    ("Monster Hunter's Pack", 2014): [
+        item('chest-2014', 'Chest'),
+        item('crowbar-2014', 'Crowbar'),
+        item('hammer-2014', 'Hammer'),
+        item('holy-symbol', 'Holy Symbol'),
+        item('holy-water-flask', 'Holy Water (flask)'),
+        item('manacles-2014', 'Manacles'),
+        item('steel-mirror', 'Steel Mirror'),
+        item('oil-flask-2014', 'Oil (flask)'),
+        item('tinderbox-2014', 'Tinderbox'),
+        item('torch-2014', 'Torch', 3),
+    ],
+    ("Priest's Pack", 2014): [
+        item('backpack-2014', 'Backpack'),
+        item('blanket-2014', 'Blanket'),
+        item('candle-2014', 'Candle', 10),
+        item('tinderbox-2014', 'Tinderbox'),
+        item('alms-box', 'Alms Box'),
+        item('incense', 'Incense (block)', 2),
+        item('censer', 'Censer'),
+        item('vestments', 'Vestments'),
+        item('rations-1-day-2014', 'Rations (1 day)', 2),
+        item('waterskin-2014', 'Waterskin'),
+    ],
+    ("Scholar's Pack", 2014): [
+        item('backpack-2014', 'Backpack'),
+        item('book-2014', 'Book'),
+        item('ink-1-ounce-bottle-2014', 'Ink (1-ounce bottle)'),
+        item('ink-pen-2014', 'Ink Pen'),
+        item('parchment-one-sheet', 'Parchment (one sheet)', 10),
+    ],
+    ("Entertainer's Pack", 2024): [
+        item('backpack', 'Backpack'),
+        item('bedroll', 'Bedroll'),
+        item('bell', 'Bell'),
+        item('bullseye-lantern', 'Bullseye Lantern'),
+        item('costume', 'Costume', 3),
+        item('mirror', 'Mirror'),
+        item('oil', 'Oil', 8),
+        item('rations', 'Rations', 9),
+        item('tinderbox', 'Tinderbox'),
+        item('waterskin', 'Waterskin'),
+    ],
+    ("Explorer's Pack", 2024): [
+        item('backpack', 'Backpack'),
+        item('bedroll', 'Bedroll'),
+        item('oil', 'Oil', 2),
+        item('rations', 'Rations', 10),
+        item('rope', 'Rope'),
+        item('tinderbox', 'Tinderbox'),
+        item('torch', 'Torch', 10),
+        item('waterskin', 'Waterskin'),
+    ],
+}
+
+
 def contents_of(raw) -> list[dict] | None:
     if not isinstance(raw, list):
         return None
@@ -332,7 +453,9 @@ def build(row: dict, edition: str, taken: set[str], props: dict[str, str], types
     cap = capacity_of(row.get('containerCapacity'))
     if cap:
         record['capacity'] = cap
-    contents = contents_of(row.get('packContents'))
+    contents = PACK_CONTENTS.get((row['name'], 2024 if edition == '2024' else 2014))
+    if contents is None:
+        contents = contents_of(row.get('packContents'))
     if contents:
         record['contents'] = contents
     return record

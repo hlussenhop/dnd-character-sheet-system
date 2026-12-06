@@ -94,6 +94,7 @@ export interface LevelUpRecord {
   subclassChosen?: string;         // Subclass slug if chosen at this level
   spellsLearned?: string[];        // Spell slugs learned at this level
   fightingStyleChosen?: string;    // Fighting style slug if chosen
+  optionalFeaturesChosen?: string[]; // Invocations, maneuvers, and other optional features picked
   invocationChosen?: string;       // Eldritch Invocation if chosen
   featuresGained: string[];        // Names of automatic features gained
 }

@@ -236,6 +236,8 @@ export interface Character {
     // Spell slots and usage
     spellSlots: number[];          // Maximum slots by level [cantrips, 1st, 2nd, ...]
     usedSpellSlots: number[];      // Currently used slots by level
+    /** Multiclass warlocks: Pact Magic slots spent (they come back on a short rest). */
+    usedPactSlots?: number;
 
     // Feat-granted spells (special casting rules)
     featGrantedSpells?: Array<{
@@ -258,6 +260,8 @@ export interface Character {
       ability: 'INT' | 'WIS' | 'CHA';
       spellcastingType: 'known' | 'prepared' | 'wizard';
     }>;
+    /** Multiclass casters: the cantrips and leveled spells each class chose on the sheet. */
+    classSpells?: Record<string, { cantrips: string[]; spells: string[] }>;
   };
 
   // Sprint 3: Character advancement
@@ -374,6 +378,8 @@ export interface EquipmentItem {
   type: 'weapon' | 'armor' | 'gear' | 'tool';
   quantity: number;
   weight?: number;
+  /** Edited contents of a pack. Absent means the printed pack list. */
+  contents?: Array<{ name: string; quantity: number; slug?: string }>;
 }
 
 export interface EquipmentChoice {
@@ -476,6 +482,93 @@ export interface EquippedItem {
   attuned?: boolean; // Is this magic item attuned? (requires attunement slot)
   notes?: string; // Player notes about the item
   trinket?: TrinketData; // If this is a trinket item
+  /** Player edits to a weapon row. Attack and damage rolls read these. */
+  weaponCustom?: WeaponCustomization;
+  /** Player edits to an armor or shield row. Armor class reads these while it is worn. */
+  armorCustom?: ArmorCustomization;
+  /** A player-made item. Its row uses `equipmentSlug` `custom:<id>` and is saved with the character. */
+  customItem?: CustomItem;
+  /** Items inside a pack. Absent means the printed kit. */
+  contents?: Array<{ item_index: string; item_name: string; quantity: number }>;
+}
+
+export interface CustomWeaponStats {
+  category: 'Simple' | 'Martial';
+  range: 'Melee' | 'Ranged';
+  damageDice: string;
+  damageType: string;
+  /** Property names such as Finesse, Thrown, or Two-Handed. */
+  properties?: string[];
+  rangeNormal?: number;
+  rangeLong?: number;
+  /** Damage dice when the weapon is held in two hands. The attack uses the one-handed dice. */
+  versatileDice?: string;
+  /** Added to attack and damage rolls, like a +1 weapon. */
+  magicBonus?: number;
+  attackBonus?: number;
+  damageBonus?: number;
+  extraDamageDice?: string;
+  extraDamageType?: string;
+}
+
+export interface CustomArmorStats {
+  category: 'Light' | 'Medium' | 'Heavy' | 'Shield';
+  /** Armor class before Dexterity, or the shield's bonus. */
+  baseAc: number;
+  /** Medium armor's Dexterity cap. Defaults to 2. */
+  maxDex?: number;
+  magicBonus?: number;
+  /** Any other AC change while worn, positive or negative. */
+  acBonus?: number;
+  stealthDisadvantage?: boolean;
+  strengthMinimum?: number;
+}
+
+export interface CustomItem {
+  name: string;
+  category: string;
+  /** Pounds per item. */
+  weight?: number;
+  /** Gold pieces per item. */
+  valueGp?: number;
+  description?: string;
+  magical?: boolean;
+  rarity?: string;
+  requiresAttunement?: boolean;
+  weapon?: CustomWeaponStats;
+  armor?: CustomArmorStats;
+}
+
+export interface ArmorCustomization {
+  name?: string;
+  /** +1/+2/+3 armor or shield: added to AC while worn. */
+  magicBonus?: number;
+  magical?: boolean;
+  /** Uses an attunement slot. Its AC bonuses only apply while attuned. */
+  requiresAttunement?: boolean;
+  /** Any other AC change while worn, positive or negative. */
+  acBonus?: number;
+  /** Resistances, stealth, Strength requirement, and other text effects. */
+  notes?: string;
+}
+
+export interface WeaponCustomization {
+  name?: string;
+  /** A +1/+2/+3 weapon: added to attack and damage rolls. */
+  magicBonus?: number;
+  /** Counts as magical even without a bonus (for resistance to nonmagical attacks). */
+  magical?: boolean;
+  /** Uses an attunement slot, like an infusion that requires attunement. */
+  requiresAttunement?: boolean;
+  attackBonus?: number;
+  damageBonus?: number;
+  /** Replaces the weapon's damage dice, e.g. "1d10". */
+  damageDice?: string;
+  damageType?: string;
+  /** Rolled on top of the weapon damage, e.g. "1d6". */
+  extraDamageDice?: string;
+  extraDamageType?: string;
+  notes?: string;
 }
 
 /** A speed the item grants. `equalToWalk` copies the wearer's walking speed. */

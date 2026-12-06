@@ -1,8 +1,11 @@
 import React from 'react';
 import { Shield, Sword, Package } from 'lucide-react';
 import { Character } from '../../types/dnd';
-import { loadEquipment } from '../../services/dataService';
+import { equipmentForSlug } from '../../utils/customItems';
 import { asList } from '../../utils/normalizeCharacter';
+import { formatModifier } from '../../utils/formatters';
+import { weaponAttackBonus, weaponDamageText, weaponDisplayName } from '../../utils/weaponAttack';
+import { armorAcText, armorDisplayName, armorPieceAcBonus } from '../../utils/armorCustom';
 
 interface ActiveEquipmentPanelProps {
   character: Character;
@@ -15,20 +18,21 @@ export const ActiveEquipmentPanel: React.FC<ActiveEquipmentPanelProps> = ({
 }) => {
   // Get equipped armor details
   const equippedArmor = character.equippedArmor
-    ? loadEquipment().find(eq => eq.slug === character.equippedArmor)
+    ? equipmentForSlug(character, character.equippedArmor)
     : null;
 
   // Get equipped weapons (excluding shields)
   const equippedWeapons = character.equippedWeapons?.filter(slug => {
-    const item = loadEquipment().find(eq => eq.slug === slug);
+    const item = equipmentForSlug(character, slug);
     return item && item.equipment_category !== 'Armor'; // Exclude shields
   }) || [];
 
   // Get equipped shield
   const equippedShield = character.equippedWeapons?.find(slug => {
-    const item = loadEquipment().find(eq => eq.slug === slug);
+    const item = equipmentForSlug(character, slug);
     return item?.equipment_category === 'Armor' && item.armor_category === 'Shield';
   });
+  const shieldItem = equippedShield ? equipmentForSlug(character, equippedShield) : undefined;
 
   // Calculate AC breakdown
   const getACBreakdown = () => {
@@ -36,20 +40,22 @@ export const ActiveEquipmentPanel: React.FC<ActiveEquipmentPanelProps> = ({
     breakdown.push(`Base: 10 + ${character.abilities.DEX.modifier >= 0 ? '+' : ''}${character.abilities.DEX.modifier} DEX`);
 
     if (equippedArmor && equippedArmor.armor_class) {
+      const name = armorDisplayName(character, equippedArmor);
+      const base = equippedArmor.armor_class.base + armorPieceAcBonus(character, equippedArmor.slug);
       if (equippedArmor.armor_category === 'Light') {
-        breakdown.push(`${equippedArmor.name}: ${equippedArmor.armor_class.base} + full DEX bonus`);
+        breakdown.push(`${name}: ${base} + full DEX bonus`);
       } else if (equippedArmor.armor_category === 'Medium') {
         const dexBonus = Math.min(character.abilities.DEX.modifier, equippedArmor.armor_class.max_bonus || 2);
-        breakdown.push(`${equippedArmor.name}: ${equippedArmor.armor_class.base} + ${dexBonus} DEX (max ${equippedArmor.armor_class.max_bonus || 2})`);
+        breakdown.push(`${name}: ${base} + ${dexBonus} DEX (max ${equippedArmor.armor_class.max_bonus || 2})`);
       } else if (equippedArmor.armor_category === 'Heavy') {
-        breakdown.push(`${equippedArmor.name}: ${equippedArmor.armor_class.base} (no DEX bonus)`);
+        breakdown.push(`${name}: ${base} (no DEX bonus)`);
       }
     }
 
     if (equippedShield) {
-      const shield = loadEquipment().find(eq => eq.slug === equippedShield);
+      const shield = equipmentForSlug(character, equippedShield);
       if (shield) {
-        breakdown.push(`${shield.name}: +2 AC`);
+        breakdown.push(`${armorDisplayName(character, shield)}: ${armorAcText(character, shield)} AC`);
       }
     }
 
@@ -68,7 +74,7 @@ export const ActiveEquipmentPanel: React.FC<ActiveEquipmentPanelProps> = ({
           <div className="bg-theme-tertiary/50 p-3 rounded-lg">
             <div className="flex items-start justify-between">
               <div className="flex-1">
-                <div className="font-semibold text-theme-primary">{equippedArmor.name}</div>
+                <div className="font-semibold text-theme-primary">{armorDisplayName(character, equippedArmor)}</div>
                 <div className="text-sm text-theme-tertiary">
                   AC: {getACBreakdown().slice(1).join(' + ')}
                 </div>
@@ -103,17 +109,16 @@ export const ActiveEquipmentPanel: React.FC<ActiveEquipmentPanelProps> = ({
         {equippedWeapons.length > 0 ? (
           <div className="space-y-2">
             {equippedWeapons.map((weaponSlug, index) => {
-              const weapon = loadEquipment().find(eq => eq.slug === weaponSlug);
+              const weapon = equipmentForSlug(character, weaponSlug);
               if (!weapon) return null;
 
               return (
                 <div key={index} className="bg-theme-tertiary/50 p-3 rounded-lg">
                   <div className="flex items-start justify-between">
                     <div className="flex-1">
-                      <div className="font-semibold text-theme-primary">{weapon.name}</div>
+                      <div className="font-semibold text-theme-primary">{weaponDisplayName(character, weapon)}</div>
                       <div className="text-sm text-theme-tertiary">
-                        {weapon.weapon_range || 'Melee'} • {weapon.damage?.damage_dice || 'Special'}
-                        {weapon.damage?.damage_type && ` ${weapon.damage.damage_type}`}
+                        {formatModifier(weaponAttackBonus(character, weapon))} to hit • {weapon.weapon_range || 'Melee'} • {weaponDamageText(character, weapon)}
                       </div>
                       {weapon.weight && (
                         <div className="text-xs text-theme-muted">
@@ -156,16 +161,16 @@ export const ActiveEquipmentPanel: React.FC<ActiveEquipmentPanelProps> = ({
             <div className="flex items-start justify-between">
               <div className="flex-1">
                 <div className="font-semibold text-theme-primary">
-                  {loadEquipment().find(eq => eq.slug === equippedShield)?.name || 'Unknown Shield'}
+                  {shieldItem ? armorDisplayName(character, shieldItem) : 'Unknown Shield'}
                 </div>
                 <div className="text-sm text-theme-tertiary">
-                  AC: +2
+                  AC: {shieldItem ? armorAcText(character, shieldItem) : '+2'}
                 </div>
-                {loadEquipment().find(eq => eq.slug === equippedShield)?.weight && (
+                {shieldItem?.weight ? (
                   <div className="text-xs text-theme-muted">
-                    Weight: {loadEquipment().find(eq => eq.slug === equippedShield)?.weight} lbs
+                    Weight: {shieldItem.weight} lbs
                   </div>
-                )}
+                ) : null}
               </div>
               {onUnequipItem && (
                 <button
@@ -192,7 +197,7 @@ export const ActiveEquipmentPanel: React.FC<ActiveEquipmentPanelProps> = ({
             {character.inventory
               .filter(item => item.equipped)
               .map((item, index) => {
-                const itemData = loadEquipment().find(eq => eq.slug === item.equipmentSlug);
+                const itemData = equipmentForSlug(character, item.equipmentSlug);
                 return (
                   <div key={index} className="bg-theme-tertiary/50 p-2 rounded-lg">
                     <div className="font-semibold text-theme-primary text-sm">{itemData?.name || item.equipmentSlug}</div>

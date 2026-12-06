@@ -300,8 +300,32 @@ export function getAvailableSpellLevels(classSlug: string, characterLevel: numbe
 }
 
 /**
- * Clean up invalid spell selections when character data changes
+ * The creation spell step has a pick when this level grants cantrips or leveled spells.
+ * Half-casters such as the 2014 ranger store 0 on the class record because they do not
+ * cast at level 1; the spells-known table and spell slots decide later levels.
  */
+export function offersSpellsAtLevel(
+  classSlug: string,
+  level: number,
+  abilities: Record<string, number> = {},
+  extras?: { edition?: string; divineOrder?: string; primalOrder?: string },
+): boolean {
+  const classData = loadClasses().find(c => c.slug === classSlug);
+  if (!classData?.spellcasting) return false;
+  if (cantripsKnownForCreation(classSlug, level, extras) > 0) return true;
+
+  const type = getSpellcastingType(classSlug);
+  if (type === 'known') {
+    const known = (SPELLS_KNOWN_BY_CLASS as Record<string, Record<string, number>>)[classSlug]?.[level];
+    return (known ?? classData.spellcasting.spellsKnownOrPrepared) > 0;
+  }
+  if ((type === 'prepared' || type === 'wizard') && getAvailableSpellLevels(classSlug, level).length > 0) {
+    if (type === 'wizard') return true;
+    return getMaxPreparedSpells(abilities, classData.spellcasting.ability, level) > 0;
+  }
+  return false;
+}
+
 /** Cantrips the creation spell step asks for, including a 2024 order that grants one more. */
 export function cantripsKnownForCreation(
   classSlug: string,
@@ -316,6 +340,7 @@ export function cantripsKnownForCreation(
   return count;
 }
 
+/** Drop spell picks that no longer fit the class, level, or ability scores. */
 export function cleanupInvalidSpellSelections(
   spellSelection: SpellSelectionData,
   classSlug: string,

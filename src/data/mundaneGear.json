@@ -1248,9 +1248,39 @@
     "slug": "burglars-pack-2014",
     "contents": [
       {
-        "item_index": "candle",
+        "item_index": "backpack-2014",
+        "item_name": "Backpack",
+        "quantity": 1
+      },
+      {
+        "item_index": "ball-bearings-bag-of-1-000",
+        "item_name": "Ball Bearings (bag of 1,000)",
+        "quantity": 1
+      },
+      {
+        "item_index": "string",
+        "item_name": "String",
+        "quantity": 1
+      },
+      {
+        "item_index": "bell-2014",
+        "item_name": "Bell",
+        "quantity": 1
+      },
+      {
+        "item_index": "candle-2014",
         "item_name": "Candle",
         "quantity": 5
+      },
+      {
+        "item_index": "crowbar-2014",
+        "item_name": "Crowbar",
+        "quantity": 1
+      },
+      {
+        "item_index": "hammer-2014",
+        "item_name": "Hammer",
+        "quantity": 1
       },
       {
         "item_index": "piton",
@@ -1258,14 +1288,34 @@
         "quantity": 10
       },
       {
-        "item_index": "oil-flask",
-        "item_name": "Oil (Flask)",
+        "item_index": "hooded-lantern-2014",
+        "item_name": "Hooded Lantern",
+        "quantity": 1
+      },
+      {
+        "item_index": "oil-flask-2014",
+        "item_name": "Oil (flask)",
         "quantity": 2
       },
       {
-        "item_index": "rations-1-day",
-        "item_name": "Rations (1 Day)",
+        "item_index": "rations-1-day-2014",
+        "item_name": "Rations (1 day)",
         "quantity": 5
+      },
+      {
+        "item_index": "tinderbox-2014",
+        "item_name": "Tinderbox",
+        "quantity": 1
+      },
+      {
+        "item_index": "waterskin-2014",
+        "item_name": "Waterskin",
+        "quantity": 1
+      },
+      {
+        "item_index": "hempen-rope-50-feet-2014",
+        "item_name": "Hempen Rope (50 feet)",
+        "quantity": 1
       }
     ]
   },
@@ -2362,19 +2412,59 @@
     "slug": "diplomats-pack",
     "contents": [
       {
-        "item_index": "map-or-scroll-case",
-        "item_name": "Map Or Scroll Case",
+        "item_index": "chest-2014",
+        "item_name": "Chest",
+        "quantity": 1
+      },
+      {
+        "item_index": "map-or-scroll-case-2014",
+        "item_name": "Map or Scroll Case",
         "quantity": 2
       },
       {
-        "item_index": "oil-flask",
-        "item_name": "Oil (Flask)",
+        "item_index": "fine-clothes-2014",
+        "item_name": "Fine Clothes",
+        "quantity": 1
+      },
+      {
+        "item_index": "ink-1-ounce-bottle-2014",
+        "item_name": "Ink (1-ounce bottle)",
+        "quantity": 1
+      },
+      {
+        "item_index": "ink-pen-2014",
+        "item_name": "Ink Pen",
+        "quantity": 1
+      },
+      {
+        "item_index": "lamp-2014",
+        "item_name": "Lamp",
+        "quantity": 1
+      },
+      {
+        "item_index": "oil-flask-2014",
+        "item_name": "Oil (flask)",
         "quantity": 2
       },
       {
-        "item_index": "paper-one-sheet",
-        "item_name": "Paper (One Sheet)",
+        "item_index": "paper-one-sheet-2014",
+        "item_name": "Paper (one sheet)",
         "quantity": 5
+      },
+      {
+        "item_index": "perfume-vial-2014",
+        "item_name": "Perfume (vial)",
+        "quantity": 1
+      },
+      {
+        "item_index": "sealing-wax-2014",
+        "item_name": "Sealing Wax",
+        "quantity": 1
+      },
+      {
+        "item_index": "soap-2014",
+        "item_name": "Soap",
+        "quantity": 1
       }
     ]
   },
@@ -2583,19 +2673,49 @@
     "slug": "dungeoneers-pack",
     "contents": [
       {
+        "item_index": "backpack-2014",
+        "item_name": "Backpack",
+        "quantity": 1
+      },
+      {
+        "item_index": "crowbar-2014",
+        "item_name": "Crowbar",
+        "quantity": 1
+      },
+      {
+        "item_index": "hammer-2014",
+        "item_name": "Hammer",
+        "quantity": 1
+      },
+      {
         "item_index": "piton",
         "item_name": "Piton",
         "quantity": 10
       },
       {
-        "item_index": "torch",
+        "item_index": "torch-2014",
         "item_name": "Torch",
         "quantity": 10
       },
       {
-        "item_index": "rations-1-day",
-        "item_name": "Rations (1 Day)",
+        "item_index": "tinderbox-2014",
+        "item_name": "Tinderbox",
+        "quantity": 1
+      },
+      {
+        "item_index": "rations-1-day-2014",
+        "item_name": "Rations (1 day)",
         "quantity": 10
+      },
+      {
+        "item_index": "waterskin-2014",
+        "item_name": "Waterskin",
+        "quantity": 1
+      },
+      {
+        "item_index": "hempen-rope-50-feet-2014",
+        "item_name": "Hempen Rope (50 feet)",
+        "quantity": 1
       }
     ]
   },
@@ -2804,19 +2924,39 @@
     "slug": "entertainers-pack",
     "contents": [
       {
+        "item_index": "backpack-2014",
+        "item_name": "Backpack",
+        "quantity": 1
+      },
+      {
+        "item_index": "bedroll-2014",
+        "item_name": "Bedroll",
+        "quantity": 1
+      },
+      {
         "item_index": "costume-clothes",
         "item_name": "Costume Clothes",
         "quantity": 2
       },
       {
-        "item_index": "candle",
+        "item_index": "candle-2014",
         "item_name": "Candle",
         "quantity": 5
       },
       {
-        "item_index": "rations-1-day",
-        "item_name": "Rations (1 Day)",
+        "item_index": "rations-1-day-2014",
+        "item_name": "Rations (1 day)",
         "quantity": 5
+      },
+      {
+        "item_index": "waterskin-2014",
+        "item_name": "Waterskin",
+        "quantity": 1
+      },
+      {
+        "item_index": "disguise-kit-2014",
+        "item_name": "Disguise Kit",
+        "quantity": 1
       }
     ]
   },
@@ -2872,14 +3012,44 @@
     "slug": "explorers-pack",
     "contents": [
       {
-        "item_index": "torch",
+        "item_index": "backpack-2014",
+        "item_name": "Backpack",
+        "quantity": 1
+      },
+      {
+        "item_index": "bedroll-2014",
+        "item_name": "Bedroll",
+        "quantity": 1
+      },
+      {
+        "item_index": "mess-kit-2014",
+        "item_name": "Mess Kit",
+        "quantity": 1
+      },
+      {
+        "item_index": "tinderbox-2014",
+        "item_name": "Tinderbox",
+        "quantity": 1
+      },
+      {
+        "item_index": "torch-2014",
         "item_name": "Torch",
         "quantity": 10
       },
       {
-        "item_index": "rations-1-day",
-        "item_name": "Rations (1 Day)",
+        "item_index": "rations-1-day-2014",
+        "item_name": "Rations (1 day)",
         "quantity": 10
+      },
+      {
+        "item_index": "waterskin-2014",
+        "item_name": "Waterskin",
+        "quantity": 1
+      },
+      {
+        "item_index": "hempen-rope-50-feet-2014",
+        "item_name": "Hempen Rope (50 feet)",
+        "quantity": 1
       }
     ]
   },
@@ -5483,7 +5653,52 @@
     "slug": "monster-hunters-pack",
     "contents": [
       {
-        "item_index": "torch",
+        "item_index": "chest-2014",
+        "item_name": "Chest",
+        "quantity": 1
+      },
+      {
+        "item_index": "crowbar-2014",
+        "item_name": "Crowbar",
+        "quantity": 1
+      },
+      {
+        "item_index": "hammer-2014",
+        "item_name": "Hammer",
+        "quantity": 1
+      },
+      {
+        "item_index": "holy-symbol",
+        "item_name": "Holy Symbol",
+        "quantity": 1
+      },
+      {
+        "item_index": "holy-water-flask",
+        "item_name": "Holy Water (flask)",
+        "quantity": 1
+      },
+      {
+        "item_index": "manacles-2014",
+        "item_name": "Manacles",
+        "quantity": 1
+      },
+      {
+        "item_index": "steel-mirror",
+        "item_name": "Steel Mirror",
+        "quantity": 1
+      },
+      {
+        "item_index": "oil-flask-2014",
+        "item_name": "Oil (flask)",
+        "quantity": 1
+      },
+      {
+        "item_index": "tinderbox-2014",
+        "item_name": "Tinderbox",
+        "quantity": 1
+      },
+      {
+        "item_index": "torch-2014",
         "item_name": "Torch",
         "quantity": 3
       }
@@ -6600,14 +6815,54 @@
     "slug": "priests-pack-2014",
     "contents": [
       {
-        "item_index": "candle",
+        "item_index": "backpack-2014",
+        "item_name": "Backpack",
+        "quantity": 1
+      },
+      {
+        "item_index": "blanket-2014",
+        "item_name": "Blanket",
+        "quantity": 1
+      },
+      {
+        "item_index": "candle-2014",
         "item_name": "Candle",
         "quantity": 10
       },
       {
-        "item_index": "rations-1-day",
-        "item_name": "Rations (1 Day)",
+        "item_index": "tinderbox-2014",
+        "item_name": "Tinderbox",
+        "quantity": 1
+      },
+      {
+        "item_index": "alms-box",
+        "item_name": "Alms Box",
+        "quantity": 1
+      },
+      {
+        "item_index": "incense",
+        "item_name": "Incense (block)",
         "quantity": 2
+      },
+      {
+        "item_index": "censer",
+        "item_name": "Censer",
+        "quantity": 1
+      },
+      {
+        "item_index": "vestments",
+        "item_name": "Vestments",
+        "quantity": 1
+      },
+      {
+        "item_index": "rations-1-day-2014",
+        "item_name": "Rations (1 day)",
+        "quantity": 2
+      },
+      {
+        "item_index": "waterskin-2014",
+        "item_name": "Waterskin",
+        "quantity": 1
       }
     ]
   },
@@ -7176,7 +7431,34 @@
     "sources": [
       "PHB"
     ],
-    "slug": "scholars-pack-2014"
+    "slug": "scholars-pack-2014",
+    "contents": [
+      {
+        "item_index": "backpack-2014",
+        "item_name": "Backpack",
+        "quantity": 1
+      },
+      {
+        "item_index": "book-2014",
+        "item_name": "Book",
+        "quantity": 1
+      },
+      {
+        "item_index": "ink-1-ounce-bottle-2014",
+        "item_name": "Ink (1-ounce bottle)",
+        "quantity": 1
+      },
+      {
+        "item_index": "ink-pen-2014",
+        "item_name": "Ink Pen",
+        "quantity": 1
+      },
+      {
+        "item_index": "parchment-one-sheet",
+        "item_name": "Parchment (one sheet)",
+        "quantity": 10
+      }
+    ]
   },
   {
     "index": "scimitar-2014",
@@ -10870,9 +11152,34 @@
     "slug": "entertainers-pack-2024",
     "contents": [
       {
+        "item_index": "backpack",
+        "item_name": "Backpack",
+        "quantity": 1
+      },
+      {
+        "item_index": "bedroll",
+        "item_name": "Bedroll",
+        "quantity": 1
+      },
+      {
+        "item_index": "bell",
+        "item_name": "Bell",
+        "quantity": 1
+      },
+      {
+        "item_index": "bullseye-lantern",
+        "item_name": "Bullseye Lantern",
+        "quantity": 1
+      },
+      {
         "item_index": "costume",
         "item_name": "Costume",
         "quantity": 3
+      },
+      {
+        "item_index": "mirror",
+        "item_name": "Mirror",
+        "quantity": 1
       },
       {
         "item_index": "oil",
@@ -10883,6 +11190,16 @@
         "item_index": "rations",
         "item_name": "Rations",
         "quantity": 9
+      },
+      {
+        "item_index": "tinderbox",
+        "item_name": "Tinderbox",
+        "quantity": 1
+      },
+      {
+        "item_index": "waterskin",
+        "item_name": "Waterskin",
+        "quantity": 1
       }
     ]
   },
@@ -10938,6 +11255,16 @@
     "slug": "explorers-pack-2024",
     "contents": [
       {
+        "item_index": "backpack",
+        "item_name": "Backpack",
+        "quantity": 1
+      },
+      {
+        "item_index": "bedroll",
+        "item_name": "Bedroll",
+        "quantity": 1
+      },
+      {
         "item_index": "oil",
         "item_name": "Oil",
         "quantity": 2
@@ -10948,9 +11275,24 @@
         "quantity": 10
       },
       {
+        "item_index": "rope",
+        "item_name": "Rope",
+        "quantity": 1
+      },
+      {
+        "item_index": "tinderbox",
+        "item_name": "Tinderbox",
+        "quantity": 1
+      },
+      {
         "item_index": "torch",
         "item_name": "Torch",
         "quantity": 10
+      },
+      {
+        "item_index": "waterskin",
+        "item_name": "Waterskin",
+        "quantity": 1
       }
     ]
   },

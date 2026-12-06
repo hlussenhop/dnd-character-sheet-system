@@ -3,7 +3,7 @@ import { Shield, Dice6, Footprints, Plus } from 'lucide-react';
 import { Character } from '../../types/dnd';
 import { createInitiativeRoll, createAdvantageRoll, createDisadvantageRoll, DiceRoll } from '../../services/diceService';
 import { formatModifier } from '../../utils/formatters';
-import { loadEquipment } from '../../services/dataService';
+import { equipmentForSlug } from '../../utils/customItems';
 import { HitDice } from './HitDice';
 import { DeathSaves } from './DeathSaves';
 import { calculateNaturalArmorClass } from '../../utils/speciesGrantUtils';
@@ -137,14 +137,17 @@ export const CombatStatsPanel: React.FC<CombatStatsPanelProps> = ({
 
     // Get equipped armor details
     const equippedArmor = character.equippedArmor
-      ? loadEquipment().find(eq => eq.slug === character.equippedArmor)
+      ? equipmentForSlug(character, character.equippedArmor)
       : null;
 
     // Get equipped shield
     const equippedShield = character.equippedWeapons?.find(slug => {
-      const item = loadEquipment().find(eq => eq.slug === slug);
+      const item = equipmentForSlug(character, slug);
       return item?.equipment_category === 'Armor' && item.armor_category === 'Shield';
     });
+    const shieldBonus = equippedShield
+      ? equipmentForSlug(character, equippedShield)?.armor_class?.base ?? 2
+      : 0;
 
     const dexMod = character.abilities.DEX.modifier;
 
@@ -197,10 +200,9 @@ export const CombatStatsPanel: React.FC<CombatStatsPanelProps> = ({
       total = naturalAC;
     }
 
-    // Shield contribution (always +2, stacks with everything)
     if (equippedShield) {
-      parts.push(`Shield: +2`);
-      total += 2;
+      parts.push(`Shield: +${shieldBonus}`);
+      total += shieldBonus;
     }
 
     // Flat species bonus (Warforged Integrated Protection)

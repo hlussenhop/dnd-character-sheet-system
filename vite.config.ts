@@ -86,7 +86,9 @@ export default defineConfig({
     port: 3000,
     host: true,
     headers: {
-      'Cross-Origin-Embedder-Policy': 'require-corp',
+      // credentialless still isolates the page for the 3D dice, and it accepts
+      // Firebase's long-poll replies, which do not send a CORP header.
+      'Cross-Origin-Embedder-Policy': 'credentialless',
       'Cross-Origin-Opener-Policy': 'same-origin',
     }
   },

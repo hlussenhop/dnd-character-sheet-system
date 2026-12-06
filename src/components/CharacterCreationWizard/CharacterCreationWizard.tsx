@@ -152,11 +152,8 @@ export const CharacterCreationWizard: React.FC<WizardProps> = ({
   };
 
   return createPortal(
-    <div className="fixed inset-0 backdrop-blur-md flex items-center justify-center z-50 p-4 overflow-y-auto" onClick={onClose}>
-      <div
-        className="bg-theme-secondary rounded-2xl shadow-2xl w-full max-w-5xl transition-all transform duration-300 scale-100 my-8 flex flex-col max-h-[calc(100vh-4rem)]"
-        onClick={(e) => e.stopPropagation()}
-      >
+    <div className="fixed inset-0 backdrop-blur-md flex items-center justify-center z-50 p-4 overflow-y-auto">
+      <div className="bg-theme-secondary rounded-2xl shadow-2xl w-full max-w-5xl transition-all transform duration-300 scale-100 my-8 flex flex-col max-h-[calc(100vh-4rem)]">
         {/* Fixed Header */}
         <div className="flex-shrink-0 p-6 md:p-8 pb-4">
           <WizardHeader currentStep={currentStep} stepTitles={stepTitles} onClose={onClose} />

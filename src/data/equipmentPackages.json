@@ -62,14 +62,14 @@
     "recommendedFor": ["ranger", "druid", "barbarian"],
     "description": "Perfect for wilderness adventures and long journeys.",
     "items": [
-      { "name": "Backpack", "slug": "backpack", "quantity": 1, "equipped": false },
-      { "name": "Tent (two-person)", "slug": "tent", "quantity": 1, "equipped": false },
-      { "name": "Mess kit", "slug": "mess-kit", "quantity": 1, "equipped": false },
-      { "name": "Tinderbox", "slug": "tinderbox", "quantity": 1, "equipped": false },
-      { "name": "Torches", "slug": "torch", "quantity": 10, "equipped": false },
-      { "name": "Rations (1 day)", "slug": "rations-1-day", "quantity": 10, "equipped": false },
-      { "name": "Waterskin", "slug": "waterskin", "quantity": 1, "equipped": false },
-      { "name": "Rope (50 feet)", "slug": "hempen-rope-50-feet", "quantity": 1, "equipped": false }
+      { "name": "Backpack", "slug": "backpack-2014", "quantity": 1, "equipped": false },
+      { "name": "Bedroll", "slug": "bedroll-2014", "quantity": 1, "equipped": false },
+      { "name": "Mess kit", "slug": "mess-kit-2014", "quantity": 1, "equipped": false },
+      { "name": "Tinderbox", "slug": "tinderbox-2014", "quantity": 1, "equipped": false },
+      { "name": "Torches", "slug": "torch-2014", "quantity": 10, "equipped": false },
+      { "name": "Rations (1 day)", "slug": "rations-1-day-2014", "quantity": 10, "equipped": false },
+      { "name": "Waterskin", "slug": "waterskin-2014", "quantity": 1, "equipped": false },
+      { "name": "Rope (50 feet)", "slug": "hempen-rope-50-feet-2014", "quantity": 1, "equipped": false }
     ]
   },
   {

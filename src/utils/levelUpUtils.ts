@@ -48,6 +48,7 @@ import {
   withHitDicePools,
 } from './multiclass';
 import { asList, asNumberList } from './normalizeCharacter';
+import { refreshDerivedStats } from './derivedStats';
 
 /**
  * Get the class progression data for a given class
@@ -274,7 +275,7 @@ function classLevelUpData(character: Character, fromLevel: number, toLevel: numb
   let newSpellsKnown: number | undefined;
 
   if (character.spellcasting && !multiclass) {
-    const classSlug = character.class.toLowerCase();
+    const classSlug = primaryClassSlug(character);
     const currentSlots = normalizeSpellSlots(classSlug, SPELL_SLOTS_BY_CLASS[classSlug]?.[fromLevel]);
     const nextLevelSlots = normalizeSpellSlots(classSlug, SPELL_SLOTS_BY_CLASS[classSlug]?.[toLevel]);
 
@@ -450,7 +451,8 @@ export function applyLevelUp(
   levelUpData: LevelUpData,
   choices: LevelUpChoices
 ): Character {
-  const updatedCharacter = { ...character };
+  // A deep copy: the steps below push into nested lists and must not touch the saved character.
+  const updatedCharacter: Character = JSON.parse(JSON.stringify(character));
 
   // Apply level increase
   updatedCharacter.level = levelUpData.toLevel;
@@ -553,24 +555,30 @@ export function applyLevelUp(
       : subclassFeaturesUpToLevel(updatedCharacter.classSlug, updatedCharacter.subclass, updatedCharacter.level),
   };
 
-  // Apply fighting style
-  if (choices.fightingStyleChosen) {
-    updatedCharacter.fightingStyle = choices.fightingStyleChosen;
+  // Apply fighting style. A second class's style is kept with the optional features below,
+  // and a style this class already has is left where it is.
+  const appliedFightingStyle = !updatedCharacter.fightingStyle && choices.fightingStyleChosen
+    ? choices.fightingStyleChosen
+    : undefined;
+  if (appliedFightingStyle) {
+    updatedCharacter.fightingStyle = appliedFightingStyle;
   }
 
+  const alreadyOptional = new Set(updatedCharacter.optionalFeatures ?? []);
   const optionalPicks = [
     ...(choices.optionalFeaturesChosen ?? []),
     ...(choices.fightingStyleChosen ? [choices.fightingStyleChosen] : []),
   ]
     .map(slug => resolveOptionalFeatureSlug(slug, updatedCharacter.edition))
     .filter(slug => getOptionalFeature(slug, updatedCharacter.edition));
-  if (optionalPicks.length > 0) {
-    updatedCharacter.optionalFeatures = [...new Set([...(updatedCharacter.optionalFeatures ?? []), ...optionalPicks])];
-    const invocationPicks = optionalPicks.filter(slug => getOptionalFeature(slug, updatedCharacter.edition)?.featureTypes.includes('EI'));
+  const newlyOptional = optionalPicks.filter(slug => !alreadyOptional.has(slug));
+  if (newlyOptional.length > 0) {
+    updatedCharacter.optionalFeatures = [...alreadyOptional, ...newlyOptional];
+    const invocationPicks = newlyOptional.filter(slug => getOptionalFeature(slug, updatedCharacter.edition)?.featureTypes.includes('EI'));
     if (invocationPicks.length > 0) {
       updatedCharacter.eldritchInvocations = [...new Set([...(updatedCharacter.eldritchInvocations ?? []), ...invocationPicks])];
     }
-    applyOptionalFeatureGrants(updatedCharacter, optionalPicks);
+    applyOptionalFeatureGrants(updatedCharacter, newlyOptional);
   }
 
   if (multiclass) {
@@ -579,10 +587,11 @@ export function applyLevelUp(
 
   // Apply spell slot increases
   if (!multiclass && levelUpData.newSpellSlots && updatedCharacter.spellcasting) {
-    const classSlug = character.class.toLowerCase();
+    const classSlug = primaryClassSlug(character);
     const newSlots = normalizeSpellSlots(classSlug, SPELL_SLOTS_BY_CLASS[classSlug]?.[levelUpData.toLevel]);
+    const used = asNumberList(updatedCharacter.spellcasting.usedSpellSlots);
     updatedCharacter.spellcasting.spellSlots = newSlots;
-    updatedCharacter.spellcasting.usedSpellSlots = new Array(newSlots.length).fill(0);
+    updatedCharacter.spellcasting.usedSpellSlots = newSlots.map((max, level) => Math.min(used[level] ?? 0, max));
   }
 
   // Apply spells learned
@@ -627,14 +636,31 @@ export function applyLevelUp(
         ];
       }
     }
+
+    // Keep this class's sheet picks in step once it has its own record.
+    const record = updatedCharacter.spellcasting.classSpells?.[classSlug];
+    if (record) {
+      const wizardBook = classCastingType(classSlug, updatedCharacter.edition) === 'wizard';
+      updatedCharacter.spellcasting.classSpells = {
+        ...updatedCharacter.spellcasting.classSpells,
+        [classSlug]: {
+          cantrips: [...new Set([...record.cantrips, ...cantrips])],
+          spells: wizardBook ? record.spells : [...new Set([...record.spells, ...leveledSpells])],
+        },
+      };
+    }
   }
 
-  // Apply automatic features to class features list
+  // Apply automatic features. Only names added now are recorded, so level down does not
+  // delete an earlier feature that shares the name.
+  const featuresGained: string[] = [];
   levelUpData.features
     .filter(f => f.automatic)
     .forEach(feature => {
-      if (!updatedCharacter.featuresAndTraits.classFeatures.includes(feature.name)) {
-        updatedCharacter.featuresAndTraits.classFeatures.push(feature.name);
+      const name = featureEntryName(feature.name, multiclass && !isPrimaryClass, levelUpData.className);
+      if (!updatedCharacter.featuresAndTraits.classFeatures.includes(name)) {
+        updatedCharacter.featuresAndTraits.classFeatures.push(name);
+        featuresGained.push(name);
       }
     });
 
@@ -682,8 +708,9 @@ export function applyLevelUp(
     featChosen: choices.featChosen,
     subclassChosen: choices.subclassChosen,
     spellsLearned: choices.spellsLearned,
-    fightingStyleChosen: choices.fightingStyleChosen,
-    featuresGained: levelUpData.features.filter(f => f.automatic).map(f => f.name)
+    fightingStyleChosen: appliedFightingStyle,
+    optionalFeaturesChosen: newlyOptional.length > 0 ? newlyOptional : undefined,
+    featuresGained,
   };
 
   if (!updatedCharacter.levelHistory) {
@@ -694,7 +721,111 @@ export function applyLevelUp(
   // Update timestamp
   updatedCharacter.updatedAt = new Date().toISOString();
 
-  return updatedCharacter;
+  return refreshDerivedStats(character, updatedCharacter);
+}
+
+/** Features from a class other than the starting class carry its name, so "Spellcasting" from two classes stays two entries. */
+function featureEntryName(name: string, laterClass: boolean, className?: string): string {
+  return laterClass && className ? `${name} (${className})` : name;
+}
+
+/**
+ * Take back what the most recent level-up record added: spells, features, ability increases,
+ * the feat, the subclass, and the fighting style. `character` has already lost the level itself.
+ */
+export function undoLevelUpRecord(character: Character, record: LevelUpRecord): Character {
+  const updated: Character = JSON.parse(JSON.stringify(character));
+
+  (record.asiChoices ?? []).forEach(choice => {
+    const ability = choice.ability as AbilityName;
+    const score = updated.abilities[ability];
+    if (!score) return;
+    const next = score.score - choice.increase;
+    updated.abilities[ability] = { ...score, score: next, modifier: Math.floor((next - 10) / 2) };
+  });
+
+  if (record.featChosen) {
+    const slug = resolveFeatSlug(record.featChosen, updated.edition);
+    const feats = [...(updated.selectedFeats ?? [])];
+    const index = feats.lastIndexOf(slug);
+    if (index >= 0) feats.splice(index, 1);
+    updated.selectedFeats = feats;
+    if (updated.featChoices && !feats.includes(slug)) {
+      const rest = { ...updated.featChoices };
+      delete rest[slug];
+      updated.featChoices = rest;
+    }
+  }
+
+  if (record.subclassChosen) {
+    if (updated.subclass === record.subclassChosen && record.classSlug === primaryClassSlug(updated)) {
+      updated.subclass = null;
+    }
+    if (updated.classes && record.classSlug) {
+      updated.classes = updated.classes.map(entry =>
+        entry.classSlug === record.classSlug && entry.subclass === record.subclassChosen
+          ? { ...entry, subclass: null }
+          : entry,
+      );
+    }
+  }
+  if (record.fightingStyleChosen && updated.fightingStyle === record.fightingStyleChosen) {
+    updated.fightingStyle = undefined;
+  }
+  if (record.optionalFeaturesChosen?.length) {
+    const removed = new Set(record.optionalFeaturesChosen);
+    updated.optionalFeatures = (updated.optionalFeatures ?? []).filter(slug => !removed.has(slug));
+    updated.eldritchInvocations = (updated.eldritchInvocations ?? []).filter(slug => !removed.has(slug));
+  }
+
+  const gained = new Set(record.featuresGained ?? []);
+  updated.featuresAndTraits = {
+    ...updated.featuresAndTraits,
+    classFeatures: asList<string>(updated.featuresAndTraits?.classFeatures).filter(name => !gained.has(name)),
+  };
+
+  const learned = record.spellsLearned ?? [];
+  if (learned.length > 0 && updated.spellcasting) {
+    const casting = updated.spellcasting;
+    updated.spellcasting = {
+      ...casting,
+      cantripsKnown: dropLearned(asList<string>(casting.cantripsKnown), learned) ?? [],
+      spellsKnown: dropLearned(casting.spellsKnown, learned),
+      spellbook: dropLearned(casting.spellbook, learned),
+      preparedSpells: dropLearned(casting.preparedSpells, learned),
+      classSpells: casting.classSpells
+        ? Object.fromEntries(Object.entries(casting.classSpells).map(([slug, picks]) => [
+            slug,
+            {
+              cantrips: dropLearned(picks.cantrips, learned) ?? [],
+              spells: dropLearned(picks.spells, learned) ?? [],
+            },
+          ]))
+        : casting.classSpells,
+    };
+  }
+
+  // Subclass features follow the subclass and the level this character has now.
+  const entries = getClassEntries(updated);
+  updated.srdFeatures = {
+    classFeatures: updated.srdFeatures?.classFeatures ?? [],
+    subclassFeatures: entries.length > 1
+      ? entries.flatMap(entry => subclassFeaturesUpToLevel(entry.classSlug, entry.subclass, entry.level))
+      : subclassFeaturesUpToLevel(primaryClassSlug(updated), updated.subclass, updated.level),
+  };
+
+  return updated;
+}
+
+/** Remove one copy of each spell this level added, leaving an earlier copy of the same spell. */
+function dropLearned(list: string[] | undefined, learned: readonly string[]): string[] | undefined {
+  if (!list) return list;
+  const next = [...list];
+  learned.forEach(slug => {
+    const index = next.lastIndexOf(slug);
+    if (index >= 0) next.splice(index, 1);
+  });
+  return next;
 }
 
 /**

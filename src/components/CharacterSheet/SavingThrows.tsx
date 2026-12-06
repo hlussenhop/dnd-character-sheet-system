@@ -4,7 +4,7 @@ import { createSavingThrowRoll, createAdvantageRoll, createDisadvantageRoll, Dic
 import { formatModifier } from '../../utils/formatters';
 import { sumMagicBonus } from '../../utils/magicItemInventory';
 import { useMagicItemIndex } from '../../hooks/useMagicItemIndex';
-import { loadClasses } from '../../services/dataService';
+import { findClassData, primaryClassSlug } from '../../utils/multiclass';
 import type { LayoutMode } from './AbilityScores';
 
 interface SavingThrowsProps {
@@ -38,9 +38,8 @@ export const SavingThrows: React.FC<SavingThrowsProps> = ({
     CHA: 'normal',
   });
 
-  // Load class data to get saving throw proficiencies
-  const CLASSES_DATABASE = loadClasses();
-  const classData = CLASSES_DATABASE.find(c => c.slug === character.class);
+  // Saving throw proficiencies come from the starting class only, even when multiclassed.
+  const classData = findClassData(primaryClassSlug(character), character.edition);
   const savingThrowProficiencies = [...(classData?.save_throws || []), ...(character.savingThrowProficiencies || [])];
 
   const hasGnomishCunning = character.featuresAndTraits?.speciesTraits?.includes('Gnomish Cunning');

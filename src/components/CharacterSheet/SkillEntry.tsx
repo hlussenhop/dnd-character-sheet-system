@@ -35,16 +35,24 @@ interface SkillEntryProps {
     details?: Array<{ value: number; kept: boolean; critical?: 'success' | 'failure' }>
   }) => void;
   onDiceRoll: (roll: DiceRoll) => void;
+  onCycleTraining?: () => void;
   layoutMode?: LayoutMode;
 }
 
 type RollType = 'normal' | 'advantage' | 'disadvantage';
+
+const trainingTitle = (skill: { proficient: boolean; expertise?: boolean }): string => {
+  if (skill.expertise) return 'Expertise. Click to clear.';
+  if (skill.proficient) return 'Proficient. Click for expertise.';
+  return 'Not proficient. Click to add proficiency.';
+};
 
 export const SkillEntry: React.FC<SkillEntryProps> = ({
   name,
   skill,
   setRollResult,
   onDiceRoll,
+  onCycleTraining,
   layoutMode = 'modern',
 }) => {
   const [showMenu, setShowMenu] = useState(false);
@@ -98,30 +106,37 @@ export const SkillEntry: React.FC<SkillEntryProps> = ({
   if (layoutMode === 'classic-dnd') {
     return (
       <div className="relative">
-        <button
-          onClick={() => handleRoll()}
-          onContextMenu={(e) => {
-            e.preventDefault();
-            setShowMenu(!showMenu);
-          }}
-          className="flex items-center justify-between px-2 py-1 hover:bg-theme-tertiary rounded transition-colors cursor-pointer w-full group"
-          title={`${SKILL_DESCRIPTIONS[name]}\n\nRoll ${skillLabel} check (${rollType}) - Right-click for options`}
-        >
-          <div className="flex items-center gap-1.5">
-             {/* Proficiency bubble */}
-             <div className={`w-3 h-3 rounded-full border ${skill.proficient ? 'bg-accent-yellow border-yellow-500' : 'border-gray-500'}`} />
-             {/* Expertise indicator */}
-             {skill.expertise && (
-               <span className="text-amber-400 text-[10px] uppercase tracking-wide" title="Expertise: Proficiency bonus doubled">Exp</span>
-             )}
-             {/* Roll indicator */}
-             {getRollIcon() && (
-               <span className="text-xs font-bold text-accent-green-light">{getRollIcon()}</span>
-             )}
-             <span className="text-xs font-medium text-theme-tertiary group-hover:text-theme-primary">{skillLabel}</span>
-           </div>
-          <span className="font-mono text-sm font-bold text-accent-yellow-light">{formatModifier(skill.value)}</span>
-        </button>
+        <div className="flex items-center gap-1.5 px-2 py-1 hover:bg-theme-tertiary rounded transition-colors group">
+          <button
+            type="button"
+            onClick={onCycleTraining}
+            disabled={!onCycleTraining}
+            className={`w-3 h-3 rounded-full border flex-shrink-0 ${skill.expertise ? 'bg-amber-400 border-amber-300' : skill.proficient ? 'bg-accent-yellow border-yellow-500' : 'border-gray-500'} disabled:cursor-default`}
+            title={trainingTitle(skill)}
+            aria-label={`${skillLabel} proficiency`}
+          />
+          <button
+            type="button"
+            onClick={() => handleRoll()}
+            onContextMenu={(e) => {
+              e.preventDefault();
+              setShowMenu(!showMenu);
+            }}
+            className="flex flex-1 items-center justify-between cursor-pointer min-w-0"
+            title={`${SKILL_DESCRIPTIONS[name]}\n\nRoll ${skillLabel} check (${rollType}) - Right-click for options`}
+          >
+            <span className="flex items-center gap-1.5 min-w-0">
+              {skill.expertise && (
+                <span className="text-amber-400 text-[10px] uppercase tracking-wide" title="Expertise: Proficiency bonus doubled">Exp</span>
+              )}
+              {getRollIcon() && (
+                <span className="text-xs font-bold text-accent-green-light">{getRollIcon()}</span>
+              )}
+              <span className="text-xs font-medium text-theme-tertiary group-hover:text-theme-primary truncate">{skillLabel}</span>
+            </span>
+            <span className="font-mono text-sm font-bold text-accent-yellow-light">{formatModifier(skill.value)}</span>
+          </button>
+        </div>
 
         {showMenu && (
           <div className="absolute top-full left-0 mt-1 bg-theme-secondary border border-theme-primary rounded-lg shadow-lg z-50 min-w-32">
@@ -169,37 +184,46 @@ export const SkillEntry: React.FC<SkillEntryProps> = ({
   // Modern layout: Badge style
   return (
     <div className="relative">
-      <button
-        onClick={() => handleRoll()}
-        onContextMenu={(e) => {
-          e.preventDefault();
-          setShowMenu(!showMenu);
-        }}
-        className={`flex items-center justify-between px-3 py-2 rounded-lg border transition-all cursor-pointer w-full text-sm font-medium ${
+      <div className={`flex items-center gap-2 px-3 py-2 rounded-lg border transition-all w-full text-sm font-medium ${
           skill.proficient
             ? 'bg-yellow-900/30 border-yellow-500/50 text-accent-yellow-light hover:bg-yellow-900/50 hover:border-yellow-400'
             : 'bg-theme-secondary/50 border-theme-primary text-theme-tertiary hover:bg-theme-tertiary hover:border-gray-500 hover:text-theme-primary'
-        }`}
-        title={`${SKILL_DESCRIPTIONS[name]}\n\nRoll ${skillLabel} check (${rollType}) - Right-click for options`}
-      >
-        <div className="flex items-center gap-2">
-           {getRollIcon() && (
-             <span className="text-xs font-bold text-accent-green-light">{getRollIcon()}</span>
-           )}
-           <span className="truncate">
-             {skillLabel}
-           </span>
-           {/* Proficiency indicator */}
-           {skill.proficient && !skill.expertise && (
-             <span className="text-accent-yellow-light">●</span>
-           )}
-           {/* Expertise indicator */}
-           {skill.expertise && (
-             <span className="text-amber-400 text-[10px] uppercase tracking-wide" title="Expertise: Proficiency bonus doubled">Exp</span>
-           )}
-         </div>
-        <span className="font-mono font-bold text-accent-yellow-light ml-1">{formatModifier(skill.value)}</span>
-      </button>
+        }`}>
+        <button
+          type="button"
+          onClick={onCycleTraining}
+          disabled={!onCycleTraining}
+          className="flex-shrink-0 disabled:cursor-default"
+          title={trainingTitle(skill)}
+          aria-label={`${skillLabel} proficiency`}
+        >
+          {skill.expertise ? (
+            <span className="text-amber-400 text-[10px] uppercase tracking-wide">Exp</span>
+          ) : skill.proficient ? (
+            <span className="text-accent-yellow-light">●</span>
+          ) : (
+            <span className="text-theme-muted">○</span>
+          )}
+        </button>
+        <button
+          type="button"
+          onClick={() => handleRoll()}
+          onContextMenu={(e) => {
+            e.preventDefault();
+            setShowMenu(!showMenu);
+          }}
+          className="flex flex-1 items-center justify-between cursor-pointer min-w-0"
+          title={`${SKILL_DESCRIPTIONS[name]}\n\nRoll ${skillLabel} check (${rollType}) - Right-click for options`}
+        >
+          <span className="flex items-center gap-2 min-w-0">
+            {getRollIcon() && (
+              <span className="text-xs font-bold text-accent-green-light">{getRollIcon()}</span>
+            )}
+            <span className="truncate">{skillLabel}</span>
+          </span>
+          <span className="font-mono font-bold text-accent-yellow-light ml-1">{formatModifier(skill.value)}</span>
+        </button>
+      </div>
 
       {showMenu && (
         <div className="absolute top-full left-0 mt-1 bg-theme-secondary border border-theme-primary rounded-lg shadow-lg z-50 min-w-32">

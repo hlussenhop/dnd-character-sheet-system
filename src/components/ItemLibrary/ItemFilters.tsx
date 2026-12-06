@@ -11,6 +11,7 @@ import {
 import { monsterSourceLabel } from '../../utils/monsterUtils';
 
 const RARITIES = ['common', 'uncommon', 'rare', 'very rare', 'legendary', 'artifact'];
+const GOLD_CAPS = [1, 10, 25, 50, 100, 500, 1000, 5000];
 const SORTS: { id: ItemSort; label: string }[] = [
   { id: 'name', label: 'Name' },
   { id: 'rarity', label: 'Rarity' },
@@ -146,6 +147,32 @@ export const ItemFilters: React.FC<ItemFiltersProps> = ({ items, filters, onChan
                 <span className="capitalize">{rarity}</span>
               </button>
             ))}
+          </FilterGroup>
+          <FilterGroup title="Gold" hint="Items with a listed price at or below this amount. Unpriced items stay hidden while a cap is set.">
+            <button type="button" className={chipClass(filters.maxGold === null)} onClick={() => onChange({ ...filters, maxGold: null })}>
+              Any price
+            </button>
+            {GOLD_CAPS.map(cap => (
+              <button key={cap} type="button" className={chipClass(filters.maxGold === cap)} onClick={() => onChange({ ...filters, maxGold: cap })}>
+                {cap.toLocaleString()} gp
+              </button>
+            ))}
+            <label className="flex items-center gap-2 text-sm text-theme-secondary">
+              Up to
+              <input
+                type="number"
+                min="0"
+                value={filters.maxGold ?? ''}
+                onChange={event => {
+                  const raw = event.target.value;
+                  const amount = Number(raw);
+                  onChange({ ...filters, maxGold: raw === '' || !Number.isFinite(amount) ? null : Math.max(0, amount) });
+                }}
+                placeholder="Any"
+                className="w-24 px-2 py-1 rounded-lg border border-theme-primary bg-theme-tertiary text-theme-primary"
+              />
+              gp
+            </label>
           </FilterGroup>
           <FilterGroup title="Sort">
             {SORTS.map(sort => (

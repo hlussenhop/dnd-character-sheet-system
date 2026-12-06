@@ -70,7 +70,9 @@ export const ClassicDndLayout: React.FC<CharacterSheetProps> = ({
             onSpellPreparation={() => setShowSpellPreparationModal(true)}
           />
         ) : (
-        <div className="grid grid-cols-12 gap-4">
+        <div className="grid grid-cols-12 gap-4 items-start">
+          <div className="col-span-9 flex flex-col gap-4">
+          <div className="grid grid-cols-9 gap-4 items-start">
           {/* LEFT COLUMN - Core Stats + Progression */}
           <div className="col-span-3">
             {/* Two-Column Layout within Left Panel */}
@@ -149,6 +151,7 @@ export const ClassicDndLayout: React.FC<CharacterSheetProps> = ({
                     character={character}
                     setRollResult={setRollResult}
                     onDiceRoll={onDiceRoll}
+                    onUpdateCharacter={onUpdateCharacter}
                     layoutMode="classic-dnd"
                   />
                 </div>
@@ -180,7 +183,7 @@ export const ClassicDndLayout: React.FC<CharacterSheetProps> = ({
                   onUpdateCharacter={onUpdateCharacter}
                 />
                 <div className="border-t border-theme-border/60 pt-3">
-                  <AttunementSlots character={character} />
+                  <AttunementSlots character={character} onUpdateCharacter={onUpdateCharacter} />
                 </div>
               </div>
             </div>
@@ -215,28 +218,28 @@ export const ClassicDndLayout: React.FC<CharacterSheetProps> = ({
                 />
              </div>
 
-              {/* Inventory */}
-             <div className="bg-theme-secondary border border-theme-secondary rounded-lg p-4 shadow-lg">
-                <h2 className="text-sm font-bold mb-3 text-theme-muted uppercase tracking-wider font-cinzel">
-                  Inventory
-                </h2>
-              <EquipmentSection
-                character={character}
-                onUpdateCharacter={onUpdateCharacter}
-                onEquipArmor={onEquipArmor}
-                onEquipWeapon={onEquipWeapon}
-                onUnequipItem={onUnequipItem}
-                onAddItem={onAddItem}
-                onRemoveItem={onRemoveItem}
-                setEquipmentModal={setEquipmentModal}
-              />
-            </div>
-
-
+          </div>
           </div>
 
-          {/* RIGHT COLUMN - Features, Proficiencies, Traits */}
-          <div className="col-span-3 space-y-4">
+          <div className="bg-theme-secondary border border-theme-secondary rounded-lg p-4 shadow-lg">
+            <h2 className="text-sm font-bold mb-3 text-theme-muted uppercase tracking-wider font-cinzel">
+              Inventory
+            </h2>
+            <EquipmentSection
+              character={character}
+              onUpdateCharacter={onUpdateCharacter}
+              onEquipArmor={onEquipArmor}
+              onEquipWeapon={onEquipWeapon}
+              onUnequipItem={onUnequipItem}
+              onAddItem={onAddItem}
+              onRemoveItem={onRemoveItem}
+              setEquipmentModal={setEquipmentModal}
+            />
+          </div>
+          </div>
+
+          {/* RIGHT COLUMN - stays beside the left and middle, including inventory */}
+          <div className="col-span-3 self-stretch flex flex-col gap-4">
               {/* Active Equipment */}
               <div className="bg-theme-secondary border border-theme-secondary rounded-lg p-4 shadow-lg">
                  <h2 className="text-sm font-bold mb-3 text-theme-muted uppercase tracking-wider font-cinzel">
@@ -264,17 +267,16 @@ export const ClassicDndLayout: React.FC<CharacterSheetProps> = ({
                />
              </div>
 
-             {/* Features & Traits */}
-            <div className="bg-theme-secondary border border-theme-secondary rounded-lg p-4 shadow-lg">
-               <h2 className="text-sm font-bold mb-3 text-theme-muted uppercase tracking-wider font-cinzel">
-                 Features & Traits
-               </h2>
+            <div className="mt-auto bg-theme-secondary border border-theme-secondary rounded-lg p-4 shadow-lg">
+              <h2 className="text-sm font-bold mb-3 text-theme-muted uppercase tracking-wider font-cinzel">
+                Features & Traits
+              </h2>
               <FeaturesSection
                 character={character}
                 onFeatureClick={onFeatureClick}
                 layoutMode="classic-dnd"
               />
-             </div>
+            </div>
            </div>
         </div>
         )}

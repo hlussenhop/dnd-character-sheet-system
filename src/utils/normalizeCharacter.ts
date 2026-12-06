@@ -91,6 +91,12 @@ export function normalizeCharacter(character: Character): Character {
           usedSpellSlots: asNumberList(spell.usedSpellSlots),
           featGrantedSpells: listOrSame(spell.featGrantedSpells),
           classCasting: listOrSame(spell.classCasting),
+          classSpells: spell.classSpells
+            ? Object.fromEntries(Object.entries(spell.classSpells).map(([slug, record]) => [
+                slug,
+                { cantrips: asList<string>(record?.cantrips), spells: asList<string>(record?.spells) },
+              ]))
+            : spell.classSpells,
         }
       : spell,
     srdFeatures: srd

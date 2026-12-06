@@ -19,7 +19,6 @@ import { EncounterManager } from './components/EncounterManager/EncounterManager
 
 
 import { DiceBox3D } from './components/DiceSystem/DiceBox3D';
-import { RollHistoryModal, RollHistoryTicker } from './components/RollHistory';
 import { RollResultOverlay } from './components/RollResultOverlay';
 import { ScreenFlash } from './components/ScreenFlash';
 import { FeatureModal } from './components/FeatureModal';
@@ -35,21 +34,27 @@ import { generateUUID, DiceRoll } from './services/diceService';
 import { getFeatureDescription } from './utils/featureDescriptions';
 import { subclassFeatureDescription } from './utils/subclassCatalog';
 import { findOptionalFeatureByName } from './utils/optionalFeatures';
-import { loadClasses, loadEquipment, loadFeatures, getSubclassesByClass, PROFICIENCY_BONUSES, getModifier, SPELL_SLOTS_BY_CLASS, AppSubclass } from './services/dataService';
+import { loadEquipment, loadFeatures, getSubclassesByClass, PROFICIENCY_BONUSES, getModifier, SPELL_SLOTS_BY_CLASS, AppSubclass } from './services/dataService';
+import { mergePackLines } from './utils/equipmentMatching';
 import { getAllCharacters, addCharacter, deleteCharacter, updateCharacter } from './services/dbService';
 import { resetResources } from './utils/resourceUtils';
 import { magicAcBonus } from './utils/magicItemInventory';
+import { equippedShieldBonus, equipmentForSlug } from './utils/customItems';
 import { APP_VERSION } from './version';
 // REFACTORED: Language utilities moved to languageUtils.ts for the wizard
 // Still used here in main App for character sheet display - can be removed once main app is refactored
 
 import { Ability, Character, CharacterCreationData, Equipment, EquippedItem, Feature, Monster, UserMonster, Edition } from './types/dnd';
 
-import { useDiceContext, useLayout } from './hooks';
+import { useDiceContext } from './hooks';
 import { TabNavigation, TabId } from './components/TabNavigation';
 import { CHARACTERS_CHANGED } from './services/firebase/events';
 import { normalizeCharacter, asList, asNumberList } from './utils/normalizeCharacter';
-import { formatClassSummary, removeMulticlassLevel, restoreHitDice, spendHitDice } from './utils/multiclass';
+import { findClassData, formatClassSummary, pactMagicSlots, primaryClassSlug, removeMulticlassLevel, restoreHitDice, slotsRecoverOnShortRest, spendHitDice } from './utils/multiclass';
+import { normalizeSpellSlots } from './utils/spellSlotUtils';
+import { refreshDerivedStats } from './utils/derivedStats';
+import { undoLevelUpRecord } from './utils/levelUpUtils';
+import type { LevelUpRecord } from './data/classProgression';
 
 const AccountPanel = lazy(() => import('./components/AccountPanel').then(module => ({ default: module.AccountPanel })));
 const CloudGate = lazy(() => import('./components/CloudGate').then(module => ({ default: module.CloudGate })));
@@ -167,10 +172,7 @@ const formatModifier = (mod: number): string => mod >= 0 ? `+${mod}` : `${mod}`;
 /** Main Application Component */
 const App: React.FC = () => {
   // Use DiceContext for dice rolling functionality
-  const { rollHistory, latestRoll, rollDice, clearHistory, updateRollWithRealResults } = useDiceContext();
-
-  // Use LayoutContext for layout mode
-  const { layoutMode } = useLayout();
+  const { latestRoll, rollDice, updateRollWithRealResults } = useDiceContext();
 
   const [characters, setCharacters] = useState<Character[]>([]);
   const [selectedCharacterId, setSelectedCharacterId] = useState<string | null>(null);
@@ -482,7 +484,8 @@ const App: React.FC = () => {
     };
 
     const usedSpellSlots = asNumberList(character.spellcasting?.usedSpellSlots);
-    changes.spellSlotsRestored = usedSpellSlots.reduce((sum, used) => sum + used, 0);
+    changes.spellSlotsRestored = usedSpellSlots.reduce((sum, used) => sum + used, 0)
+      + (character.spellcasting?.usedPactSlots ?? 0);
 
     const resources = asList<NonNullable<Character['resources']>[number]>(character.resources);
     resources.forEach(resource => {
@@ -516,6 +519,7 @@ const App: React.FC = () => {
           ...updatedCharacter.spellcasting,
           spellSlots,
           usedSpellSlots: spellSlots.map(() => 0),
+          usedPactSlots: 0,
         };
       }
 
@@ -532,18 +536,17 @@ const App: React.FC = () => {
     const character = characters.find(c => c.id === characterId);
     if (!character) return;
 
-    if (character.hitDice.current <= 0) {
-      setRollResult({ text: "No hit dice remaining!", value: null });
-      return;
-    }
+    // A short rest still restores Pact Magic and short-rest features when no hit dice are left.
+    let diceToSpend = 0;
+    if (character.hitDice.current > 0) {
+      const diceToSpendStr = prompt(`How many hit dice to spend? (Available: ${character.hitDice.current}/${character.hitDice.max})`, '0');
+      if (diceToSpendStr === null) return;
 
-    const diceToSpendStr = prompt(`How many hit dice to spend? (Available: ${character.hitDice.current}/${character.hitDice.max})`);
-    if (!diceToSpendStr) return;
-
-    const diceToSpend = parseInt(diceToSpendStr, 10);
-    if (isNaN(diceToSpend) || diceToSpend <= 0 || diceToSpend > character.hitDice.current) {
-      setRollResult({ text: "Invalid number of hit dice.", value: null });
-      return;
+      diceToSpend = parseInt(diceToSpendStr || '0', 10);
+      if (isNaN(diceToSpend) || diceToSpend < 0 || diceToSpend > character.hitDice.current) {
+        setRollResult({ text: "Invalid number of hit dice.", value: null });
+        return;
+      }
     }
 
     // Multiclass characters spend their largest dice first.
@@ -555,19 +558,38 @@ const App: React.FC = () => {
     }
 
     const newHP = Math.min(character.maxHitPoints, character.hitPoints + hpRecovered);
-    const updatedCharacter = {
+    let updatedCharacter: Character = resetResources({
       ...character,
       hitPoints: newHP,
       hitDice,
-    };
+    }, 'short-rest');
+
+    const casting = updatedCharacter.spellcasting;
+    const pactRestored = casting
+      ? (slotsRecoverOnShortRest(updatedCharacter)
+          ? asNumberList(casting.usedSpellSlots).reduce((sum, used) => sum + used, 0)
+          : (pactMagicSlots(updatedCharacter) ? casting.usedPactSlots ?? 0 : 0))
+      : 0;
+    if (casting && pactRestored > 0) {
+      updatedCharacter = {
+        ...updatedCharacter,
+        spellcasting: slotsRecoverOnShortRest(updatedCharacter)
+          ? { ...casting, usedSpellSlots: asNumberList(casting.spellSlots).map(() => 0) }
+          : { ...casting, usedPactSlots: 0 },
+      };
+    }
 
     try {
       await updateCharacter(updatedCharacter);
       setCharacters(prev => prev.map(c => c.id === characterId ? updatedCharacter : c));
-      setRollResult({ text: `Recovered ${hpRecovered} HP.`, value: newHP });
+      const parts = [
+        dice.length > 0 ? `Recovered ${hpRecovered} HP` : '',
+        pactRestored > 0 ? `${pactRestored} pact slot${pactRestored === 1 ? '' : 's'} restored` : '',
+      ].filter(Boolean);
+      setRollResult({ text: parts.length > 0 ? `${parts.join('. ')}.` : 'Short rest taken.', value: dice.length > 0 ? newHP : null });
 
     } catch {
-      // Error taking short rest
+      setRollResult({ text: 'Short rest could not be saved.', value: null });
     }
   }, [characters]);
 
@@ -607,70 +629,86 @@ const App: React.FC = () => {
     const newLevel = character.level - 1;
     const newProficiencyBonus = PROFICIENCY_BONUSES[newLevel - 1] || character.proficiencyBonus;
     const conModifier = character.abilities.CON.modifier;
+    const history = asList<LevelUpRecord>(character.levelHistory);
+    const lastRecord = history[history.length - 1];
+    const record = lastRecord?.level === character.level ? lastRecord : undefined;
+    const hpLoss = (hitDie: number) =>
+      Math.max(1, record?.hpGained || Math.floor(hitDie / 2) + 1 + conModifier);
+
+    // Losing a level takes back its HP (current HP only drops to the new maximum), its choices,
+    // and the bonus-driven numbers.
+    const finish = (lowered: Character, hitDie: number): Character => {
+      const maxHitPoints = Math.max(1, character.maxHitPoints - hpLoss(hitDie));
+      const reverted = record ? undoLevelUpRecord(lowered, record) : lowered;
+      return refreshDerivedStats(character, {
+        ...reverted,
+        proficiencyBonus: newProficiencyBonus,
+        maxHitPoints,
+        hitPoints: Math.min(character.hitPoints, maxHitPoints),
+        levelHistory: record ? history.slice(0, -1) as Character['levelHistory'] : character.levelHistory,
+      });
+    };
 
     // A multiclass character loses a level from the class that gained the latest one.
     const multiclassDown = removeMulticlassLevel(character);
     if (multiclassDown) {
-      const hpReduction = Math.max(1, Math.floor(multiclassDown.hitDie / 2) + 1 + conModifier);
-      const updatedCharacter: Character = {
-        ...multiclassDown.character,
-        proficiencyBonus: newProficiencyBonus,
-        maxHitPoints: Math.max(1, character.maxHitPoints - hpReduction),
-        hitPoints: Math.max(1, character.maxHitPoints - hpReduction),
-      };
+      const updatedCharacter = finish(multiclassDown.character, multiclassDown.hitDie);
       try {
         await updateCharacter(updatedCharacter);
         setCharacters(prev => prev.map(c => c.id === characterId ? updatedCharacter : c));
         setRollResult({ text: `${character.name} is now level ${newLevel} (${formatClassSummary(updatedCharacter)}).`, value: null });
       } catch {
-        // Error leveling down character
+        setRollResult({ text: 'Level down could not be saved.', value: null });
       }
       return;
     }
 
-    const allClasses = loadClasses();
-    const classData = allClasses.find(c => c.name === character.class);
+    const classSlug = primaryClassSlug(character);
+    const classData = findClassData(classSlug, character.edition);
     if (!classData) {
       return;
     }
 
-    const hitDie = classData.hit_die;
-    const hpReduction = Math.max(1, Math.floor(hitDie / 2) + 1 + conModifier);
-
-    const updatedCharacter = {
+    const lowered: Character = {
       ...character,
       level: newLevel,
-      proficiencyBonus: newProficiencyBonus,
-      maxHitPoints: Math.max(1, character.maxHitPoints - hpReduction),
-      hitPoints: Math.max(1, character.maxHitPoints - hpReduction),
+      hitDice: {
+        ...character.hitDice,
+        max: newLevel,
+        current: Math.min(character.hitDice?.current ?? newLevel, newLevel),
+      },
     };
 
-    if (updatedCharacter.spellcasting) {
-      const classSpellSlots = SPELL_SLOTS_BY_CLASS[classData.slug]?.[newLevel];
-      if (classSpellSlots) {
-        updatedCharacter.spellcasting = {
-          ...updatedCharacter.spellcasting,
-          spellSlots: classSpellSlots,
-        };
-      }
+    if (lowered.spellcasting) {
+      const slots = normalizeSpellSlots(classSlug, SPELL_SLOTS_BY_CLASS[classSlug]?.[newLevel]);
+      const used = asNumberList(lowered.spellcasting.usedSpellSlots);
+      lowered.spellcasting = {
+        ...lowered.spellcasting,
+        spellSlots: slots,
+        usedSpellSlots: slots.map((max, level) => Math.min(used[level] ?? 0, max)),
+      };
 
-      const cantripChoiceAtLevel = updatedCharacter.spellcasting.cantripChoicesByLevel?.[character.level];
+      const cantripChoiceAtLevel = lowered.spellcasting.cantripChoicesByLevel?.[character.level];
       if (cantripChoiceAtLevel) {
-        updatedCharacter.spellcasting = {
-          ...updatedCharacter.spellcasting,
-          cantripsKnown: updatedCharacter.spellcasting.cantripsKnown.filter(c => c !== cantripChoiceAtLevel),
+        const removed = new Set(cantripChoiceAtLevel.split(','));
+        const choicesByLevel = { ...lowered.spellcasting.cantripChoicesByLevel };
+        delete choicesByLevel[character.level];
+        lowered.spellcasting = {
+          ...lowered.spellcasting,
+          cantripsKnown: asList<string>(lowered.spellcasting.cantripsKnown).filter(c => !removed.has(c)),
+          cantripChoicesByLevel: choicesByLevel,
         };
-        delete updatedCharacter.spellcasting.cantripChoicesByLevel?.[character.level];
       }
     }
 
+    const updatedCharacter = finish(lowered, classData.hit_die);
     try {
       await updateCharacter(updatedCharacter);
       setCharacters(prev => prev.map(c => c.id === characterId ? updatedCharacter : c));
       setRollResult({ text: `${character.name} is now level ${newLevel}.`, value: null });
 
     } catch {
-      // Error leveling down character
+      setRollResult({ text: 'Level down could not be saved.', value: null });
     }
   }, [characters]);
 
@@ -762,7 +800,7 @@ const App: React.FC = () => {
     let armorClass = 10 + character.abilities.DEX.modifier; // Default unarmored
 
     if (character.equippedArmor) {
-      const armor = EQUIPMENT_DATABASE.find(eq => eq.slug === character.equippedArmor);
+      const armor = equipmentForSlug(character, character.equippedArmor);
       if (armor?.armor_class) {
         if (armor.armor_category === 'Light') {
           armorClass = armor.armor_class.base + character.abilities.DEX.modifier;
@@ -775,13 +813,7 @@ const App: React.FC = () => {
       }
     }
 
-    // Add shield bonus if equipped
-    if (character.equippedWeapons?.some(slug => {
-      const item = EQUIPMENT_DATABASE.find(eq => eq.slug === slug);
-      return item?.armor_category === 'Shield';
-    })) {
-        armorClass += 2;
-    }
+    armorClass += equippedShieldBonus(character);
 
     armorClass += magicAcBonus(character);
 
@@ -792,15 +824,15 @@ const App: React.FC = () => {
     const character = characters.find(c => c.id === characterId);
     if (!character) return;
 
-    const armor = EQUIPMENT_DATABASE.find(eq => eq.slug === armorSlug);
-    if (!armor || armor.equipment_category !== 'Armor') return;
+    const armor = equipmentForSlug(character, armorSlug);
+    if (!armor || armor.equipment_category !== 'Armor' || armor.armor_category === 'Shield') return;
 
     // Update character with new equipped armor and unequip other armor pieces
     const updatedCharacter = {
       ...character,
       equippedArmor: armorSlug,
       inventory: character.inventory?.map(item => {
-        const eq = EQUIPMENT_DATABASE.find(eqItem => eqItem.slug === item.equipmentSlug);
+        const eq = equipmentForSlug(character, item.equipmentSlug);
         const isArmorItem = eq?.equipment_category === 'Armor' && eq?.armor_category !== 'Shield';
 
         if (item.equipmentSlug === armorSlug) {
@@ -830,7 +862,7 @@ const App: React.FC = () => {
     const character = characters.find(c => c.id === characterId);
     if (!character) return;
 
-    const weapon = EQUIPMENT_DATABASE.find(eq => eq.slug === weaponSlug);
+    const weapon = equipmentForSlug(character, weaponSlug);
     // Allow both weapons and shields to be equipped as weapons
     if (!weapon?.weapon_category && weapon?.armor_category !== 'Shield') return;
 
@@ -846,6 +878,7 @@ const App: React.FC = () => {
           item.equipmentSlug === weaponSlug ? { ...item, equipped: true } : item
         ),
       };
+      updatedCharacter.armorClass = recalculateAC(updatedCharacter);
 
       try {
         await updateCharacter(updatedCharacter);
@@ -854,7 +887,7 @@ const App: React.FC = () => {
         // Error equipping weapon
       }
     }
-  }, [characters]);
+  }, [characters, recalculateAC]);
 
   const handleUnequipItem = useCallback(async (characterId: string, itemSlug: string) => {
     const character = characters.find(c => c.id === characterId);
@@ -865,12 +898,15 @@ const App: React.FC = () => {
     // Check if it's armor
     if (character.equippedArmor === itemSlug) {
       updatedCharacter.equippedArmor = undefined;
-      updatedCharacter.armorClass = recalculateAC(updatedCharacter);
     }
 
-    // Check if it's a weapon
+    // Check if it's a weapon or shield
     if (character.equippedWeapons?.includes(itemSlug)) {
       updatedCharacter.equippedWeapons = character.equippedWeapons.filter(slug => slug !== itemSlug);
+    }
+
+    if (character.equippedArmor === itemSlug || character.equippedWeapons?.includes(itemSlug)) {
+      updatedCharacter.armorClass = recalculateAC(updatedCharacter);
     }
 
     // Update inventory
@@ -897,13 +933,31 @@ const App: React.FC = () => {
         if (!character) return prev;
 
         const existingItem = character.inventory?.find(item => item.equipmentSlug === equipmentSlug);
+        const kit = equipment.contents?.map(content => ({
+          item_index: content.item_index,
+          item_name: content.item_name,
+          quantity: content.quantity * quantity,
+        }));
         let updatedInventory: EquippedItem[];
         if (existingItem) {
-          updatedInventory = character.inventory!.map(item =>
-            item.equipmentSlug === equipmentSlug ? { ...item, quantity: item.quantity + quantity } : item
-          );
+          updatedInventory = character.inventory!.map(item => {
+            if (item.equipmentSlug !== equipmentSlug) return item;
+            const contents = kit
+              ? mergePackLines(item.contents ?? equipment.contents!.map(content => ({
+                  item_index: content.item_index,
+                  item_name: content.item_name,
+                  quantity: content.quantity * item.quantity,
+                })), kit)
+              : item.contents;
+            return { ...item, quantity: item.quantity + quantity, contents };
+          });
         } else {
-          updatedInventory = [...(character.inventory || []), { equipmentSlug, quantity, equipped: false }];
+          updatedInventory = [...(character.inventory || []), {
+            equipmentSlug,
+            quantity,
+            equipped: false,
+            contents: kit,
+          }];
         }
 
         const updatedCharacter = { ...character, inventory: updatedInventory };
@@ -1060,14 +1114,12 @@ const App: React.FC = () => {
                }}
            />
         </div>
-        <RollHistoryTicker rolls={rollHistory} layoutMode={layoutMode} />
         <DiceBox3D
           latestRoll={latestRoll}
           onRollResults={(rollId, diceValues, total) => {
             updateRollWithRealResults(rollId, diceValues, total);
           }}
         />
-        <RollHistoryModal rolls={rollHistory} onClear={clearHistory} />
         <RollResultOverlay
           roll={overlayRoll}
           isVisible={showRollOverlay}

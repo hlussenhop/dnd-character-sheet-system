@@ -233,7 +233,13 @@ interface SRDEquipment {
   tool_category?: string;
   ability?: { index: string; name: string };
   craft?: Array<{ index: string; name: string }>;
-  contents?: Array<{ item: { index: string; name: string }; quantity: number }>;
+  contents?: Array<{
+    item?: { index: string; name: string };
+    index?: string;
+    name?: string;
+    quantity?: number;
+  }>;
+  container?: Array<{ index: string; name: string; quantity?: number }>;
   storage?: { index: string; name: string };
   quantity?: number;
 }
@@ -611,6 +617,31 @@ export function transformClass(srdClass: SRDClass, year: number = 2014): Class {
 
 
 
+/** Pack rows store contents as `{item, quantity}` or as a flat `container` list. */
+function packContents(srdEquip: SRDEquipment): Equipment['contents'] {
+  const raw = srdEquip.contents?.length
+    ? srdEquip.contents
+    : srdEquip.container?.map(entry => ({
+        item: { index: entry.index, name: entry.name },
+        quantity: entry.quantity,
+      }));
+  if (!raw?.length) return undefined;
+  const contents = raw.flatMap(entry => {
+    const item = 'item' in entry && entry.item
+      ? entry.item
+      : 'index' in entry && entry.index
+        ? { index: entry.index, name: entry.name ?? '' }
+        : null;
+    if (!item?.index || !item.name) return [];
+    return [{
+      item_index: item.index,
+      item_name: item.name,
+      quantity: entry.quantity || 1,
+    }];
+  });
+  return contents.length > 0 ? contents : undefined;
+}
+
 export function transformEquipment(srdEquip: SRDEquipment): Equipment {
   // For 2024, determine category from equipment_categories array
   let primaryCategory = 'Adventuring Gear';
@@ -705,13 +736,7 @@ export function transformEquipment(srdEquip: SRDEquipment): Equipment {
     // Gear fields
     tool_category: srdEquip.tool_category,
     gear_category: srdEquip.gear_category,
-    contents: srdEquip.contents
-      ?.filter(c => c && c.item && c.item.index && c.item.name)
-      .map(c => ({
-        item_index: c.item.index,
-        item_name: c.item.name,
-        quantity: c.quantity,
-      })),
+    contents: packContents(srdEquip),
   };
 }
 
@@ -810,7 +835,12 @@ export function loadSRDSpecies(): Species[] {
 
 // Get all species from categories (flattened)
 export function getAllSpecies(edition?: Edition): Species[] {
-  let allSpecies = SPECIES_CATEGORIES.flatMap(category => category.species);
+  const seen = new Set<string>();
+  let allSpecies = SPECIES_CATEGORIES.flatMap(category => category.species).filter(species => {
+    if (seen.has(species.slug)) return false;
+    seen.add(species.slug);
+    return true;
+  });
 
   // Filter by edition if specified
   if (edition) {

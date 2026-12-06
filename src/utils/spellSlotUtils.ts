@@ -11,6 +11,8 @@
  * The normalized array is always length 10 (0..9) to cover up to 9th-level slots.
  */
 
+import { SPELL_SLOTS_BY_CLASS } from '../data/spellSlots';
+
 const ZERO_BASED_SLOT_CLASSES = new Set(['bard']);
 
 /**
@@ -30,6 +32,23 @@ export function normalizeSpellSlots(classSlug: string, rawSlots: number[] = []):
 
   // Default: index 0 is cantrips known, shift it out.
   return [0, ...padded.slice(1, 10)];
+}
+
+/**
+ * Slot maxima for the spell sheet. Index 1 is 1st level.
+ * Multiclass characters pass their shared table. Otherwise a stored list is
+ * used when it is already normalized, and the class table fills a missing list.
+ */
+export function sheetSpellSlots(
+  classSlug: string,
+  classLevel: number,
+  stored: number[] = [],
+  shared: number[] | null = null,
+): number[] {
+  if (shared) return shared;
+  if (stored.length >= 10 && stored[0] === 0) return stored;
+  if (stored.some(count => count > 0)) return normalizeSpellSlots(classSlug, stored);
+  return normalizeSpellSlots(classSlug, SPELL_SLOTS_BY_CLASS[classSlug]?.[classLevel] ?? []);
 }
 
 /**

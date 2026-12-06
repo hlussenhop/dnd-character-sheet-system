@@ -3,6 +3,7 @@ import { ArrowLeft, ArrowRight, Shuffle, ChevronDown } from 'lucide-react';
 import { StepProps } from '../types/wizard.types';
 import { EquipmentPackage, TrinketData, EquipmentChoice } from '../../../types/dnd';
 import { loadClasses, getBackground, EQUIPMENT_PACKAGES, randomizeStartingEquipment } from '../../../services/dataService';
+import { findEquipmentByName } from '../../../utils/equipmentMatching';
 import { validateEquipmentChoices, getMissingEquipmentChoices } from '../../../utils/equipmentSelectionUtils';
 import trinketTable from '../../../data/trinketTable.json';
 import { QuickStartEquipment } from '../components/QuickStartEquipment';
@@ -27,7 +28,6 @@ const EquipmentPackDisplay: React.FC<EquipmentPackDisplayProps> = ({
   characterClass
 }) => {
   const [isExpanded, setIsExpanded] = React.useState(false);
-
   const isRecommended = characterClass && pack.recommendedFor?.includes(characterClass);
 
   return (
@@ -36,47 +36,36 @@ const EquipmentPackDisplay: React.FC<EquipmentPackDisplayProps> = ({
         ? 'bg-accent-blue-darker border-blue-500'
         : 'bg-theme-tertiary border-theme-primary hover:bg-theme-quaternary'
     }`}>
-      <button
-        onClick={onClick}
-        className="w-full p-3 text-left"
-      >
-        <div className="flex items-center justify-between">
-          <div className="flex items-center space-x-2">
-            <span className="text-white font-medium">{pack.name}</span>
-            {pack.startingGold && pack.startingGold > 0 && (
-              <span className="text-accent-yellow-light text-sm">({pack.startingGold} gp)</span>
-            )}
-            {showRecommendation && isRecommended && (
-              <span className="px-2 py-1 text-xs bg-accent-green-dark text-green-200 rounded">
-                Recommended
-              </span>
-            )}
-          </div>
-          <button
-            onClick={(e) => {
-              e.stopPropagation();
-              setIsExpanded(!isExpanded);
-            }}
-            className="p-1 hover:bg-theme-quaternary rounded"
-          >
-            <ChevronDown className={`w-4 h-4 transition-transform ${isExpanded ? 'rotate-180' : ''}`} />
-          </button>
-        </div>
-      </button>
+      <div className="flex items-center justify-between p-3">
+        <button type="button" onClick={onClick} className="flex flex-1 items-center space-x-2 text-left">
+          <span className="text-white font-medium">{pack.name}</span>
+          {pack.startingGold && pack.startingGold > 0 && (
+            <span className="text-accent-yellow-light text-sm">({pack.startingGold} gp)</span>
+          )}
+          {showRecommendation && isRecommended && (
+            <span className="px-2 py-1 text-xs bg-accent-green-dark text-green-200 rounded">
+              Recommended
+            </span>
+          )}
+        </button>
+        <button
+          type="button"
+          aria-label={isExpanded ? 'Hide pack contents' : 'Show pack contents'}
+          onClick={() => setIsExpanded(!isExpanded)}
+          className="p-1 hover:bg-theme-quaternary rounded"
+        >
+          <ChevronDown className={`w-4 h-4 transition-transform ${isExpanded ? 'rotate-180' : ''}`} />
+        </button>
+      </div>
 
       {isExpanded && (
         <div className="px-3 pb-3 border-t border-theme-primary mt-2 pt-2">
           <div className="text-xs text-theme-muted mb-2">Contents:</div>
           <ul className="text-sm space-y-1">
             {pack.items.map((item, idx) => (
-              <li key={idx} className="flex items-center justify-between">
-                <span className="text-theme-tertiary">
-                  • {item.name}
-                  {item.quantity > 1 && <span className="text-theme-muted ml-1">x{item.quantity}</span>}
-                </span>
-                {item.equipped && (
-                  <span className="text-xs text-accent-green-light">(equipped)</span>
-                )}
+              <li key={item.slug ?? idx} className="text-theme-tertiary">
+                • {item.name}
+                {item.quantity > 1 && <span className="text-theme-muted ml-1">x{item.quantity}</span>}
               </li>
             ))}
           </ul>
@@ -148,8 +137,12 @@ export const Step6Equipment: React.FC<StepProps & { skipToStep?: (step: number) 
 
   // Stub implementations for incomplete features
   const _useExtendedTrinkets = false;
-  const handleEquipmentChoice = (_choiceId: string, _optionIdx: number) => {
-    // TODO: Implement equipment choice handling
+  const handleEquipmentChoice = (choiceId: string, optionIdx: number) => {
+    updateData({
+      equipmentChoices: (data.equipmentChoices || []).map(choice =>
+        choice.choiceId === choiceId ? { ...choice, selected: optionIdx } : choice,
+      ),
+    });
   };
 
   // Fighter build mappings to equipment choice indices
@@ -487,12 +480,22 @@ export const Step6Equipment: React.FC<StepProps & { skipToStep?: (step: number) 
             {choice.options.map((option, optionIdx) => {
               // Check if this option contains an equipment pack
               const packOption = option.find(item =>
-                EQUIPMENT_PACKAGES.some(pack => pack.name === item.name)
+                Boolean(findEquipmentByName(item.name, data.edition)?.contents?.length)
+                || EQUIPMENT_PACKAGES.some(pack => pack.name === item.name)
               );
-              const pack = packOption ? EQUIPMENT_PACKAGES.find(p => p.name === packOption.name) : null;
+              const gear = packOption ? findEquipmentByName(packOption.name, data.edition) : null;
+              const printed = gear?.contents?.length
+                ? gear.contents.map(content => ({
+                    name: content.item_name,
+                    quantity: content.quantity,
+                    slug: content.item_index,
+                  }))
+                : EQUIPMENT_PACKAGES.find(entry => entry.name === packOption?.name)?.items;
+              const pack = packOption && printed
+                ? { name: packOption.name, items: packOption.contents ?? printed }
+                : null;
 
-              if (pack) {
-                // Display as expandable pack
+              if (pack && packOption) {
                 return (
                   <EquipmentPackDisplay
                     key={optionIdx}

@@ -5,7 +5,8 @@ import {
   isSpellcaster,
   calculateSpellSaveDC,
   calculateSpellAttackBonus,
-  getMaxPreparedSpells
+  getMaxPreparedSpells,
+  offersSpellsAtLevel,
 } from '../utils/spellUtils';
 
 describe('Spell Utilities', () => {
@@ -36,6 +37,13 @@ describe('Spell Utilities', () => {
     it('should calculate correct spell attack bonus', () => {
       const abilities = { INT: 16, WIS: 14, CHA: 12 };
       expect(calculateSpellAttackBonus(abilities, 'INT')).toBe(5); // 3 (INT mod) + 2 (proficiency)
+    });
+  });
+
+  describe('offersSpellsAtLevel', () => {
+    it('asks a 2014 ranger for spells at level 2 and not at level 1', () => {
+      expect(offersSpellsAtLevel('ranger', 1)).toBe(false);
+      expect(offersSpellsAtLevel('ranger', 2)).toBe(true);
     });
   });
 

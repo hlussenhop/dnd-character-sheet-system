@@ -5,7 +5,22 @@ import { SPELL_DATABASE, AppSpell } from '../../services/dataService';
 import { asList, asNumberList } from '../../utils/normalizeCharacter';
 import { SpellDetailModal } from '../SpellDetailModal';
 import { SpellBlurb } from '../SpellBlurb';
-import { classCastingStats, hasPreparedCasting, type ClassCastingStats } from '../../utils/multiclass';
+import {
+  applySpellChoices,
+  classCastingStats,
+  classLevelOf,
+  multiclassSpellSlots,
+  pactMagicSlots,
+  preparedSpellLimit,
+  primaryClassSlug,
+  spellChoiceOptions,
+  type ClassCastingStats,
+} from '../../utils/multiclass';
+import { sheetSpellSlots } from '../../utils/spellSlotUtils';
+import { formatModifier } from '../../utils/formatters';
+import { SpellChoiceModal } from '../SpellChoiceModal';
+import { SpellFilterSelect } from '../SpellFilterSelect';
+import { matchesSpellListFilter } from '../../utils/spellListFilter';
 
 type FeatGrantedSpell = NonNullable<NonNullable<Character['spellcasting']>['featGrantedSpells']>[number];
 
@@ -44,7 +59,12 @@ const preparedLimit = (character: Character, stats: ClassCastingStats[]): number
     const preparing = stats.filter(item => item.spellcastingType !== 'known');
     if (preparing.length === 0) return null;
     return preparing.reduce(
-      (total, item) => total + Math.max(1, item.classLevel + (character.abilities[item.ability]?.modifier ?? 0)),
+      (total, item) => total + preparedSpellLimit(
+        item.classSlug,
+        item.classLevel,
+        character.abilities[item.ability]?.modifier ?? 0,
+        character.edition,
+      ),
       0,
     );
   }
@@ -52,7 +72,7 @@ const preparedLimit = (character: Character, stats: ClassCastingStats[]): number
     return null;
   }
   const modifier = character.abilities[casting.ability]?.modifier ?? 0;
-  return Math.max(1, character.level + modifier);
+  return preparedSpellLimit(primaryClassSlug(character), character.level, modifier, character.edition);
 };
 
 /** Casting styles across all of the character's casting classes. */
@@ -82,7 +102,6 @@ const levelTitle = (level: number): string => {
 const sheetCardClass = 'p-4 bg-theme-secondary border border-theme-secondary rounded-lg shadow-lg';
 const sheetHeadingClass = 'text-sm font-bold text-theme-muted uppercase tracking-wider font-cinzel';
 
-type SpellFilter = 'concentration' | 'ritual' | 'bonus' | 'reaction';
 type SpellSource = 'class' | 'trait' | 'feat' | 'spellbook';
 
 interface SpellListEntry {
@@ -91,20 +110,6 @@ interface SpellListEntry {
   note?: string;
   source: SpellSource;
 }
-
-const FILTERS: { id: SpellFilter; label: string }[] = [
-  { id: 'concentration', label: 'Concentration' },
-  { id: 'ritual', label: 'Ritual' },
-  { id: 'bonus', label: 'Bonus action' },
-  { id: 'reaction', label: 'Reaction' },
-];
-
-const matchesSpellFilter = (spell: AppSpell, filter: SpellFilter): boolean => {
-  if (filter === 'concentration') return spell.concentration;
-  if (filter === 'ritual') return spell.ritual;
-  if (filter === 'bonus') return spell.castingTime.toLowerCase().includes('bonus');
-  return spell.castingTime.toLowerCase().includes('reaction');
-};
 
 const chipClass = (active: boolean): string =>
   `px-3 py-1 rounded-full border text-xs font-medium transition-colors ${
@@ -225,14 +230,48 @@ interface SpellcastingSectionProps {
 
 export const SpellcastingSection: React.FC<SpellcastingSectionProps> = ({
   character,
-  onUpdateCharacter: _onUpdateCharacter,
-  onSpellPreparation,
+  onUpdateCharacter,
+  onSpellPreparation: _onSpellPreparation,
 }) => {
   const [selectedSpell, setSelectedSpell] = useState<AppSpell | null>(null);
+  const [choosingClass, setChoosingClass] = useState<string | null>(null);
+  const choiceOptions = spellChoiceOptions(character);
+  const activeChoices = choiceOptions.find(option => option.classSlug === choosingClass) ?? null;
+  const pact = pactMagicSlots(character);
+  const usedPact = Math.min(character.spellcasting?.usedPactSlots ?? 0, pact?.count ?? 0);
   const [query, setQuery] = useState('');
-  const [filter, setFilter] = useState<SpellFilter | null>(null);
+  const [filter, setFilter] = useState('');
   const [showSpellbook, setShowSpellbook] = useState(false);
-  const [openKey, setOpenKey] = useState<string | null>(null);
+  const [openKeys, setOpenKeys] = useState<Set<string>>(() => new Set());
+  const classSlug = primaryClassSlug(character);
+  const spellModifier = (ability: 'INT' | 'WIS' | 'CHA') =>
+    formatModifier(character.abilities[ability]?.modifier ?? 0);
+  const spellSlots = sheetSpellSlots(
+    classSlug,
+    classLevelOf(character, classSlug) || character.level,
+    asNumberList(character.spellcasting?.spellSlots),
+    multiclassSpellSlots(character),
+  );
+  const usedSpellSlots = asNumberList(character.spellcasting?.usedSpellSlots);
+  const slotsAt = (level: number) => spellSlots[level] ?? 0;
+  const usedAt = (level: number) => Math.min(usedSpellSlots[level] ?? 0, slotsAt(level));
+  const spendSlot = (level: number, used: number) => {
+    if (!character.spellcasting) return;
+    const max = slotsAt(level);
+    const next = spellSlots.map((_, index) => usedSpellSlots[index] ?? 0);
+    next[level] = Math.min(Math.max(0, used), max);
+    onUpdateCharacter({
+      ...character,
+      spellcasting: { ...character.spellcasting, spellSlots, usedSpellSlots: next },
+    });
+  };
+  const spendPactSlot = (used: number) => {
+    if (!character.spellcasting || !pact) return;
+    onUpdateCharacter({
+      ...character,
+      spellcasting: { ...character.spellcasting, usedPactSlots: Math.min(Math.max(0, used), pact.count) },
+    });
+  };
   const traitSpells = getTraitSpells(character);
   const entries = buildSpellEntries(character, traitSpells);
   const hasHiddenSpellbook = entries.some(entry => entry.source === 'spellbook' && !entry.spell.ritual);
@@ -240,8 +279,7 @@ export const SpellcastingSection: React.FC<SpellcastingSectionProps> = ({
     if (entry.source === 'spellbook' && !entry.spell.ritual && !showSpellbook) return false;
     const needle = query.trim().toLowerCase();
     if (needle && !entry.spell.name.toLowerCase().includes(needle)) return false;
-    if (filter && !matchesSpellFilter(entry.spell, filter)) return false;
-    return true;
+    return matchesSpellListFilter(entry.spell, filter);
   });
   const levels = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].filter(level => visible.some(entry => entry.spell.level === level));
   const castingStats = classCastingStats(character);
@@ -277,15 +315,19 @@ export const SpellcastingSection: React.FC<SpellcastingSectionProps> = ({
         <div className={`${sheetCardClass} sticky top-0 z-20`}>
           <div className="flex items-center justify-between mb-3">
             <h2 className={sheetHeadingClass}>Spellcasting</h2>
-            {hasPreparedCasting(character) && (
-              <button
-                onClick={onSpellPreparation}
-                className="px-3 py-1 bg-theme-tertiary hover:bg-theme-quaternary border border-theme-border rounded text-sm text-theme-primary transition-colors"
-                title="Prepare spells for the day"
-              >
-                Prepare
-              </button>
-            )}
+            <div className="flex flex-wrap justify-end gap-2">
+              {choiceOptions.map(option => (
+                <button
+                  key={option.classSlug}
+                  type="button"
+                  onClick={() => setChoosingClass(option.classSlug)}
+                  className="px-3 py-1 bg-theme-tertiary hover:bg-theme-quaternary border border-theme-border rounded text-sm text-theme-primary transition-colors"
+                  title="Choose the spells this character knows or has prepared"
+                >
+                  {choiceOptions.length > 1 ? `Choose ${option.className} spells` : 'Choose spells'}
+                </button>
+              ))}
+            </div>
           </div>
           {castingStats.length > 1 ? (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-sm max-w-3xl">
@@ -300,6 +342,10 @@ export const SpellcastingSection: React.FC<SpellcastingSectionProps> = ({
                   </div>
                   <div className="flex gap-3 text-right">
                     <div>
+                      <div className="text-[11px] uppercase tracking-wide text-theme-muted">Modifier</div>
+                      <div className="font-bold text-accent-yellow-light">{spellModifier(item.ability)}</div>
+                    </div>
+                    <div>
                       <div className="text-[11px] uppercase tracking-wide text-theme-muted">Save DC</div>
                       <div className="font-bold text-accent-yellow-light">{item.spellSaveDC}</div>
                     </div>
@@ -312,10 +358,14 @@ export const SpellcastingSection: React.FC<SpellcastingSectionProps> = ({
               ))}
             </div>
           ) : (
-          <div className="grid grid-cols-3 gap-2 text-sm max-w-xl">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-sm max-w-2xl">
             <div className="flex flex-col items-start p-2 rounded-lg bg-theme-quaternary/40 border border-theme-border/40">
               <span className="text-[11px] uppercase tracking-wide text-theme-muted">Ability</span>
               <span className="text-base font-bold text-theme-primary">{character.spellcasting.ability}</span>
+            </div>
+            <div className="flex flex-col items-start p-2 rounded-lg bg-theme-quaternary/40 border border-theme-border/40">
+              <span className="text-[11px] uppercase tracking-wide text-theme-muted">Modifier</span>
+              <span className="text-base font-bold text-accent-yellow-light">{spellModifier(character.spellcasting.ability)}</span>
             </div>
             <div className="flex flex-col items-start p-2 rounded-lg bg-theme-quaternary/40 border border-theme-border/40">
               <span className="text-[11px] uppercase tracking-wide text-theme-muted">Save DC</span>
@@ -327,37 +377,46 @@ export const SpellcastingSection: React.FC<SpellcastingSectionProps> = ({
             </div>
           </div>
           )}
-          {asNumberList(character.spellcasting.spellSlots).slice(1).some(maxSlots => Number.isInteger(maxSlots) && maxSlots > 0 && maxSlots <= 20) && (
+          {(spellSlots.slice(1).some(maxSlots => maxSlots > 0) || pact) && (
             <>
               <h3 className={`${sheetHeadingClass} mt-4 mb-3`}>Spell Slots</h3>
+              {pact && (
+                <div className="flex items-center gap-1.5 mb-2">
+                  <span className="text-[11px] uppercase tracking-wide text-theme-muted">Pact Magic ({levelTitle(pact.level)})</span>
+                  <span className="text-sm font-bold text-theme-primary">{pact.count - usedPact}/{pact.count}</span>
+                  <div className="flex items-center gap-1">
+                    {Array.from({ length: pact.count }, (_, slotIndex) => (
+                      <button
+                        key={slotIndex}
+                        type="button"
+                        onClick={() => spendPactSlot(slotIndex < usedPact ? slotIndex : slotIndex + 1)}
+                        className={`w-4 h-4 rounded-full border-2 transition-colors ${
+                          slotIndex < usedPact
+                            ? 'bg-accent-red-light border-red-400 cursor-pointer hover:bg-red-400'
+                            : 'bg-purple-400 border-purple-300 cursor-pointer hover:bg-purple-300'
+                        }`}
+                        title={`${slotIndex < usedPact ? 'Used' : 'Available'} pact slot (returns on a short rest) - Click to toggle`}
+                      />
+                    ))}
+                  </div>
+                </div>
+              )}
               <div className="flex flex-wrap gap-x-4 gap-y-2">
-                {asNumberList(character.spellcasting.spellSlots).slice(1).map((maxSlots, index) => {
-                  if (!Number.isInteger(maxSlots) || maxSlots <= 0 || maxSlots > 20) return null;
+                {spellSlots.slice(1).map((maxSlots, index) => {
+                  if (maxSlots <= 0) return null;
                   const spellLevel = index + 1;
-                  const usedSlots = character.spellcasting?.usedSpellSlots?.[index + 1] || 0;
+                  const usedSlots = usedAt(spellLevel);
                   const availableSlots = maxSlots - usedSlots;
                   return (
                     <div key={spellLevel} className="flex items-center gap-1.5">
                       <span className="text-[11px] uppercase tracking-wide text-theme-muted">{levelTitle(spellLevel)}</span>
-                      <span className="text-xs font-bold text-theme-primary">{availableSlots}/{maxSlots}</span>
+                      <span className="text-sm font-bold text-theme-primary">{availableSlots}/{maxSlots}</span>
                       <div className="flex items-center gap-1">
                         {Array.from({ length: maxSlots }, (_, slotIndex) => (
                           <button
                             key={slotIndex}
-                            onClick={() => {
-                              const newUsedSlots = slotIndex < usedSlots ? slotIndex : slotIndex + 1;
-                              const updatedCharacter = {
-                                ...character,
-                                spellcasting: {
-                                  ...character.spellcasting!,
-                                  usedSpellSlots: {
-                                    ...character.spellcasting!.usedSpellSlots,
-                                    [index + 1]: Math.min(newUsedSlots, maxSlots)
-                                  }
-                                }
-                              };
-                              _onUpdateCharacter(updatedCharacter);
-                            }}
+                            type="button"
+                            onClick={() => spendSlot(spellLevel, slotIndex < usedSlots ? slotIndex : slotIndex + 1)}
                             className={`w-4 h-4 rounded-full border-2 transition-colors ${
                               slotIndex < usedSlots
                                 ? 'bg-accent-red-light border-red-400 cursor-pointer hover:bg-red-400'
@@ -390,17 +449,11 @@ export const SpellcastingSection: React.FC<SpellcastingSectionProps> = ({
             aria-label="Find a spell"
             className="w-full sm:max-w-xs px-3 py-1.5 rounded-lg bg-theme-tertiary border border-theme-border text-sm text-theme-primary placeholder:text-theme-muted"
           />
-          {FILTERS.map(item => (
-            <button
-              key={item.id}
-              type="button"
-              aria-pressed={filter === item.id}
-              onClick={() => setFilter(current => current === item.id ? null : item.id)}
-              className={chipClass(filter === item.id)}
-            >
-              {item.label}
-            </button>
-          ))}
+          <SpellFilterSelect
+            spells={entries.map(entry => entry.spell)}
+            value={filter}
+            onChange={setFilter}
+          />
           {hasHiddenSpellbook && (
             <button
               type="button"
@@ -418,16 +471,26 @@ export const SpellcastingSection: React.FC<SpellcastingSectionProps> = ({
           <div className="space-y-4">
             {levels.map(level => (
               <div key={level}>
-                <div className="mb-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-theme-muted">
-                  {levelTitle(level)}
+                <div className="mb-1.5 flex items-baseline justify-between gap-3 text-[11px] font-semibold uppercase tracking-[0.14em] text-theme-muted">
+                  <span>{levelTitle(level)}</span>
+                  {level > 0 && slotsAt(level) > 0 && (
+                    <span className="normal-case tracking-normal text-theme-primary">
+                      {slotsAt(level) - usedAt(level)}/{slotsAt(level)} slots
+                    </span>
+                  )}
                 </div>
                 <div className="space-y-1.5">
                   {visible.filter(entry => entry.spell.level === level).map(entry => (
                     <SpellRow
                       key={entry.key}
                       entry={entry}
-                      open={openKey === entry.key}
-                      onToggle={() => setOpenKey(current => current === entry.key ? null : entry.key)}
+                      open={openKeys.has(entry.key)}
+                      onToggle={() => setOpenKeys(current => {
+                        const next = new Set(current);
+                        if (next.has(entry.key)) next.delete(entry.key);
+                        else next.add(entry.key);
+                        return next;
+                      })}
                       onCard={() => setSelectedSpell(entry.spell)}
                     />
                   ))}
@@ -440,7 +503,19 @@ export const SpellcastingSection: React.FC<SpellcastingSectionProps> = ({
 
 
 
+      {activeChoices && (
+        <SpellChoiceModal
+          key={activeChoices.classSlug}
+          character={character}
+          choices={activeChoices}
+          isOpen
+          onClose={() => setChoosingClass(null)}
+          onSave={selection => onUpdateCharacter(applySpellChoices(character, activeChoices, selection))}
+        />
+      )}
+
       {/* Spell Detail Modal */}
+
       <SpellDetailModal
         spell={selectedSpell}
         isOpen={selectedSpell !== null}
