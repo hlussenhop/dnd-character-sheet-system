@@ -15,7 +15,7 @@ import {
   getASILevelsForCharacter,
   requiresSubclass
 } from '../../../utils/highLevelCreationUtils';
-import { getModifier } from '../../../services/dataService';
+import { getModifier, loadClasses, loadEquipment } from '../../../services/dataService';
 
 export const StepHighLevelSetup: React.FC<StepProps> = ({
   data,
@@ -64,14 +64,58 @@ export const StepHighLevelSetup: React.FC<StepProps> = ({
     setHpRolls(newRolls);
   };
 
+  const laterChoices = (features?.requiredChoices ?? []).filter(choice =>
+    choice.level > 1 && (choice.choice.type === 'weapon-mastery' || choice.choice.type === 'skill-expertise')
+  );
+  const choiceKey = (choice: (typeof laterChoices)[number]) => `${choice.choice.type}-${choice.level}`;
+  const [picks, setPicks] = useState<Record<string, string[]>>({});
+
+  const classData = loadClasses(edition).find(cls => cls.slug === classSlug);
+  const weaponProficiencies = classData?.proficiencies?.weapons ?? [];
+  const mastered = new Set(data.weaponMastery ?? []);
+  const weapons = loadEquipment().filter(item => {
+    if (String(item.year) !== edition) return false;
+    if (item.equipment_category !== 'Weapon') return false;
+    if (item.weapon_category !== 'Simple' && item.weapon_category !== 'Martial') return false;
+    if (mastered.has(item.slug)) return false;
+    const names = weaponProficiencies.map(name => name.toLowerCase());
+    if (item.weapon_category === 'Simple' && names.some(name => name.includes('simple'))) return true;
+    if (item.weapon_category === 'Martial' && names.some(name => name.includes('martial'))) return true;
+    const weapon = item.name.toLowerCase();
+    return names.some(name => name === weapon || name.includes(weapon));
+  });
+  const scholarSkills = new Set(['Arcana', 'History', 'Investigation', 'Medicine', 'Nature', 'Religion']);
+  const proficientSkills = [...new Set([...(data.selectedSkills ?? []), ...(data.backgroundSkills ?? [])])];
+
+  const togglePick = (key: string, value: string, count: number) => {
+    setPicks(current => {
+      const selected = current[key] ?? [];
+      const next = selected.includes(value)
+        ? selected.filter(item => item !== value)
+        : selected.length < count ? [...selected, value] : selected;
+      return { ...current, [key]: next };
+    });
+  };
+
+  const picksComplete = laterChoices.every(choice =>
+    (picks[choiceKey(choice)] ?? []).length === (choice.choice.count ?? 1)
+  );
+
   const handleNext = () => {
-    // Store HP calculation in wizard data
+    const extraWeapons = laterChoices
+      .filter(choice => choice.choice.type === 'weapon-mastery')
+      .flatMap(choice => picks[choiceKey(choice)] ?? []);
+    const extraExpertise = laterChoices
+      .filter(choice => choice.choice.type === 'skill-expertise')
+      .flatMap(choice => picks[choiceKey(choice)] ?? []);
     updateData({
       highLevelSetup: {
         hpRolls: useAverage ? undefined : hpRolls,
         totalHP: hpCalculation.totalHP,
         useAverage
-      }
+      },
+      weaponMastery: [...new Set([...(data.weaponMastery ?? []), ...extraWeapons])],
+      expertiseSkills: [...new Set([...(data.expertiseSkills ?? []), ...extraExpertise])],
     });
     nextStep();
   };
@@ -279,6 +323,61 @@ export const StepHighLevelSetup: React.FC<StepProps> = ({
         </div>
       </div>
 
+      {laterChoices.length > 0 && (
+        <div className="space-y-4">
+          {laterChoices.map(choice => {
+            const key = choiceKey(choice);
+            const count = choice.choice.count ?? 1;
+            const selected = picks[key] ?? [];
+            const takenElsewhere = new Set(
+              laterChoices
+                .filter(other => other.choice.type === choice.choice.type && choiceKey(other) !== key)
+                .flatMap(other => picks[choiceKey(other)] ?? [])
+            );
+            const options = choice.choice.type === 'weapon-mastery'
+              ? weapons
+                .filter(weapon => !takenElsewhere.has(weapon.slug))
+                .map(weapon => ({ id: weapon.slug, label: weapon.name }))
+              : proficientSkills
+                .filter(skill => {
+                  if (classSlug === 'wizard' && !scholarSkills.has(skill)) return false;
+                  if ((data.expertiseSkills ?? []).includes(skill)) return false;
+                  return !takenElsewhere.has(skill);
+                })
+                .map(skill => ({ id: skill, label: skill.replace(/([A-Z])/g, ' $1').trim() }));
+            return (
+              <div key={key} className="bg-theme-tertiary/50 border border-theme-primary rounded-lg p-6">
+                <h4 className="text-lg font-bold text-accent-yellow-light mb-1">
+                  {choice.choice.type === 'weapon-mastery' ? 'Weapon Mastery' : 'Expertise'} at level {choice.level}
+                </h4>
+                <p className="text-sm text-theme-tertiary mb-3">
+                  Selected {selected.length} / {count}
+                </p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-64 overflow-y-auto">
+                  {options.map(option => {
+                    const picked = selected.includes(option.id);
+                    return (
+                      <button
+                        key={option.id}
+                        type="button"
+                        onClick={() => togglePick(key, option.id, count)}
+                        className={`text-left px-3 py-2 rounded-lg border ${
+                          picked
+                            ? 'border-accent-red bg-theme-secondary text-theme-text'
+                            : 'border-theme-border bg-theme-secondary/50 text-theme-text'
+                        }`}
+                      >
+                        {option.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
       {/* Navigation */}
       <div className="flex justify-between">
         <button
@@ -291,7 +390,8 @@ export const StepHighLevelSetup: React.FC<StepProps> = ({
 
         <button
           onClick={handleNext}
-          className="px-6 py-3 bg-accent-red hover:bg-accent-red-light rounded-lg text-white flex items-center transition-colors"
+          disabled={!picksComplete}
+          className="px-6 py-3 bg-accent-red hover:bg-accent-red-light rounded-lg text-white flex items-center transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
         >
           Next: {getNextStepLabel?.() || 'Continue'}
           <ArrowRight className="w-5 h-5 ml-2" />

@@ -1,5 +1,6 @@
 import { EquipmentChoice, EquipmentPackage } from '../types/dnd';
 import { EQUIPMENT_PACKAGES, loadEquipment } from '../services/dataService';
+import { isChoiceComplete } from './startingEquipment';
 
 const EQUIPMENT_DATABASE = loadEquipment();
 
@@ -7,7 +8,7 @@ const EQUIPMENT_DATABASE = loadEquipment();
  * Validate that all required equipment choices have been made
  */
 export const validateEquipmentChoices = (choices: EquipmentChoice[]): boolean => {
-  return choices.every(choice => choice.selected !== null);
+  return choices.every(isChoiceComplete);
 };
 
 /**
@@ -16,7 +17,7 @@ export const validateEquipmentChoices = (choices: EquipmentChoice[]): boolean =>
 export const getMissingEquipmentChoices = (choices: EquipmentChoice[]): number[] => {
   return choices
     .map((choice, index) => ({ choice, index }))
-    .filter(({ choice }) => choice.selected === null)
+    .filter(({ choice }) => !isChoiceComplete(choice))
     .map(({ index }) => index + 1); // Return 1-based indices for display
 };
 

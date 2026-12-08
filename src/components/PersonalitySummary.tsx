@@ -1,7 +1,7 @@
 import React, { useState, useMemo, useCallback } from 'react';
 import { ArrowLeft, ArrowRight, Edit3, Sparkles, Heart, Shield, Zap, HelpCircle, Pencil } from 'lucide-react';
 import { CharacterProfile } from '../data/characterProfiles';
-import { loadClasses, getAllSpecies, getBackground, getModifier, getCantripsByClass, getLeveledSpellsByClass } from '../services/dataService';
+import { loadClasses, getAllSpecies, getBackground, getModifier, findSpellBySlug } from '../services/dataService';
 import { personalitySpeciesOptions, resolvePersonalitySpecies } from '../utils/personalitySpecies';
 import { SpellSelectionData, Edition } from '../types/dnd';
 import { getSpellcastingType } from '../utils/spellUtils';
@@ -134,11 +134,10 @@ const PersonalitySummary: React.FC<PersonalitySummaryProps> = ({
     const spellcastingType = getSpellcastingType(selectedClassData.slug);
     if (!spellcastingType || !spellSelection) return null;
 
-    const availableCantrips = getCantripsByClass(selectedClassData.slug);
-    const availableSpells = getLeveledSpellsByClass(selectedClassData.slug, 1);
+    const spellName = (slug: string) => findSpellBySlug(slug)?.name;
 
     const cantripNames = spellSelection.selectedCantrips
-      .map(slug => availableCantrips.find(s => s.slug === slug)?.name)
+      .map(spellName)
       .filter(Boolean) as string[];
 
     let spellNames: string[] = [];
@@ -146,20 +145,20 @@ const PersonalitySummary: React.FC<PersonalitySummaryProps> = ({
 
     if (spellcastingType === 'known') {
       spellNames = (spellSelection.knownSpells || [])
-        .map(slug => availableSpells.find(s => s.slug === slug)?.name)
+        .map(spellName)
         .filter(Boolean) as string[];
       spellType = 'Known Spells';
     } else if (spellcastingType === 'prepared') {
       spellNames = (spellSelection.preparedSpells || [])
-        .map(slug => availableSpells.find(s => s.slug === slug)?.name)
+        .map(spellName)
         .filter(Boolean) as string[];
       spellType = 'Prepared Spells';
     } else if (spellcastingType === 'wizard') {
       const spellbookNames = (spellSelection.spellbook || [])
-        .map(slug => availableSpells.find(s => s.slug === slug)?.name)
+        .map(spellName)
         .filter(Boolean) as string[];
       const preparedNames = (spellSelection.preparedSpells || [])
-        .map(slug => availableSpells.find(s => s.slug === slug)?.name)
+        .map(spellName)
         .filter(Boolean) as string[];
 
       return {
@@ -610,6 +609,7 @@ const PersonalitySummary: React.FC<PersonalitySummaryProps> = ({
           level={1}
           currentSelection={spellSelection}
           abilities={baseAbilities}
+          edition={edition}
           isOpen={showSpellModal}
           onClose={() => setShowSpellModal(false)}
           onSave={(newSelection) => {

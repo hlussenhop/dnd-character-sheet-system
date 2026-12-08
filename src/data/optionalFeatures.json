@@ -84,7 +84,7 @@
     "classes": [
       "artificer"
     ],
-    "description": "The wearer of this armor gains these benefits:\nThe wearer's walking speed increases by 5 feet.\nThe armor includes gauntlets, each of which is a magic melee weapon that can be wielded only when the hand is holding nothing. The wearer is proficient with the gauntlets, and each one deals 1d8 force damage on a hit and has the thrown property, with a normal range of 20 feet and a long range of 60 feet. When thrown, the gauntlet detaches and flies at the attack's target, then immediately returns to the wearer and reattaches.\nThe armor can't be removed against the wearer's will.\nIf the wearer is missing any limbs, the armor replaces those limbs—hands, arms, feet, legs, or similar appendages. The replacements function identically to the body parts they replace.",
+    "description": "The wearer of this armor gains these benefits:\nThe wearer's walking speed increases by 5 feet.\nThe armor includes gauntlets, each of which is a magic melee weapon that can be wielded only when the hand is holding nothing. The wearer is proficient with the gauntlets, and each one deals 1d8 force damage on a hit and has the thrown property, with a normal range of 20 feet and a long range of 60 feet. When thrown, the gauntlet detaches and flies at the attack's target, then immediately returns to the wearer and reattaches.\nThe armor can't be removed against the wearer's will.\nIf the wearer is missing any limbs, the armor replaces those limbs\u2014hands, arms, feet, legs, or similar appendages. The replacements function identically to the body parts they replace.",
     "prerequisites": [
       {
         "level": 14,
@@ -590,7 +590,7 @@
     ],
     "featureTypeName": "House Renown",
     "classes": [],
-    "description": "When you request a favor from your house (as described under \"Favored in House\"), it can take one of the following additional forms:\nA dragonmarked member of the house casts for you a level 3 or 4 spell associated with the house's mark at no cost.\nA member of the house casts for you a different spell of level 6 or lower at half the usual cost.\nYou gain a bodyguard for the duration of your next mission for the house (maximum of 1 week). The bodyguard—a creature with a Challenge Rating no higher than half your level (round up)—is appropriate to your house.\nIn addition, your house stipend increases to support your Wealthy lifestyle (4 GP per day).",
+    "description": "When you request a favor from your house (as described under \"Favored in House\"), it can take one of the following additional forms:\nA dragonmarked member of the house casts for you a level 3 or 4 spell associated with the house's mark at no cost.\nA member of the house casts for you a different spell of level 6 or lower at half the usual cost.\nYou gain a bodyguard for the duration of your next mission for the house (maximum of 1 week). The bodyguard\u2014a creature with a Challenge Rating no higher than half your level (round up)\u2014is appropriate to your house.\nIn addition, your house stipend increases to support your Wealthy lifestyle (4 GP per day).",
     "prerequisites": [
       {
         "summary": "Dragonmarked House Renown 25+"
@@ -609,7 +609,7 @@
     "classes": [
       "warlock"
     ],
-    "description": "You can cast hold monster at will—targeting a celestial, fiend, or elemental—without expending a spell slot or material components. You must finish a long rest before you can use this invocation on the same creature again.",
+    "description": "You can cast hold monster at will\u2014targeting a celestial, fiend, or elemental\u2014without expending a spell slot or material components. You must finish a long rest before you can use this invocation on the same creature again.",
     "prerequisites": [
       {
         "level": 15,
@@ -783,7 +783,7 @@
     "classes": [
       "warlock"
     ],
-    "description": "You can see normally in Dim Light and Darkness—both magical and nonmagical—within 120 feet of yourself.",
+    "description": "You can see normally in Dim Light and Darkness\u2014both magical and nonmagical\u2014within 120 feet of yourself.",
     "prerequisites": [
       {
         "level": 2,
@@ -2528,7 +2528,7 @@
     "classes": [
       "warlock"
     ],
-    "description": "As a Bonus Action, you can conjure a pact weapon in your hand—a Simple or Martial Melee weapon of your choice with which you bond—or create a bond with a magic weapon you touch; you can't bond with a magic weapon if someone else is attuned to it or another Warlock is bonded with it. Until the bond ends, you have proficiency with the weapon, and you can use it as a Spellcasting Focus.\nWhenever you attack with the bonded weapon, you can use your Charisma modifier for the attack and damage rolls instead of using Strength or Dexterity; and you can cause the weapon to deal Necrotic, Psychic, or Radiant damage or its normal damage type.\nYour bond with the weapon ends if you use this feature's Bonus Action again, if the weapon is more than 5 feet away from you for 1 minute or more, or if you die. A conjured weapon disappears when the bond ends."
+    "description": "As a Bonus Action, you can conjure a pact weapon in your hand\u2014a Simple or Martial Melee weapon of your choice with which you bond\u2014or create a bond with a magic weapon you touch; you can't bond with a magic weapon if someone else is attuned to it or another Warlock is bonded with it. Until the bond ends, you have proficiency with the weapon, and you can use it as a Spellcasting Focus.\nWhenever you attack with the bonded weapon, you can use your Charisma modifier for the attack and damage rolls instead of using Strength or Dexterity; and you can cause the weapon to deal Necrotic, Psychic, or Radiant damage or its normal damage type.\nYour bond with the weapon ends if you use this feature's Bonus Action again, if the weapon is more than 5 feet away from you for 1 minute or more, or if you die. A conjured weapon disappears when the bond ends."
   },
   {
     "slug": "pact-of-the-chain",
@@ -4015,5 +4015,1065 @@
     "senses": {
       "truesight": 30
     }
+  },
+  {
+    "slug": "plan-alchemy-jug",
+    "name": "Alchemy Jug",
+    "edition": "2024",
+    "source": "EFA",
+    "featureTypes": [
+      "MP"
+    ],
+    "featureTypeName": "Magic Item Plan",
+    "classes": [
+      "artificer"
+    ],
+    "description": "A Replicate Magic Item plan. You can create a temporary Alchemy Jug when you finish a long rest, if this is one of the plans you know.",
+    "prerequisites": [
+      {
+        "level": 2,
+        "classSlug": "artificer"
+      }
+    ]
+  },
+  {
+    "slug": "plan-bag-of-holding",
+    "name": "Bag of Holding",
+    "edition": "2024",
+    "source": "EFA",
+    "featureTypes": [
+      "MP"
+    ],
+    "featureTypeName": "Magic Item Plan",
+    "classes": [
+      "artificer"
+    ],
+    "description": "A Replicate Magic Item plan. You can create a temporary Bag of Holding when you finish a long rest, if this is one of the plans you know.",
+    "prerequisites": [
+      {
+        "level": 2,
+        "classSlug": "artificer"
+      }
+    ]
+  },
+  {
+    "slug": "plan-cap-of-water-breathing",
+    "name": "Cap of Water Breathing",
+    "edition": "2024",
+    "source": "EFA",
+    "featureTypes": [
+      "MP"
+    ],
+    "featureTypeName": "Magic Item Plan",
+    "classes": [
+      "artificer"
+    ],
+    "description": "A Replicate Magic Item plan. You can create a temporary Cap of Water Breathing when you finish a long rest, if this is one of the plans you know.",
+    "prerequisites": [
+      {
+        "level": 2,
+        "classSlug": "artificer"
+      }
+    ]
+  },
+  {
+    "slug": "plan-goggles-of-night",
+    "name": "Goggles of Night",
+    "edition": "2024",
+    "source": "EFA",
+    "featureTypes": [
+      "MP"
+    ],
+    "featureTypeName": "Magic Item Plan",
+    "classes": [
+      "artificer"
+    ],
+    "description": "A Replicate Magic Item plan. You can create a temporary Goggles of Night when you finish a long rest, if this is one of the plans you know.",
+    "prerequisites": [
+      {
+        "level": 2,
+        "classSlug": "artificer"
+      }
+    ]
+  },
+  {
+    "slug": "plan-manifold-tool",
+    "name": "Manifold Tool",
+    "edition": "2024",
+    "source": "EFA",
+    "featureTypes": [
+      "MP"
+    ],
+    "featureTypeName": "Magic Item Plan",
+    "classes": [
+      "artificer"
+    ],
+    "description": "A Replicate Magic Item plan. You can create a temporary Manifold Tool when you finish a long rest, if this is one of the plans you know.",
+    "prerequisites": [
+      {
+        "level": 2,
+        "classSlug": "artificer"
+      }
+    ]
+  },
+  {
+    "slug": "plan-repeating-shot",
+    "name": "Repeating Shot",
+    "edition": "2024",
+    "source": "EFA",
+    "featureTypes": [
+      "MP"
+    ],
+    "featureTypeName": "Magic Item Plan",
+    "classes": [
+      "artificer"
+    ],
+    "description": "A Replicate Magic Item plan. You can create a temporary Repeating Shot when you finish a long rest, if this is one of the plans you know.",
+    "prerequisites": [
+      {
+        "level": 2,
+        "classSlug": "artificer"
+      }
+    ]
+  },
+  {
+    "slug": "plan-returning-weapon",
+    "name": "Returning Weapon",
+    "edition": "2024",
+    "source": "EFA",
+    "featureTypes": [
+      "MP"
+    ],
+    "featureTypeName": "Magic Item Plan",
+    "classes": [
+      "artificer"
+    ],
+    "description": "A Replicate Magic Item plan. You can create a temporary Returning Weapon when you finish a long rest, if this is one of the plans you know.",
+    "prerequisites": [
+      {
+        "level": 2,
+        "classSlug": "artificer"
+      }
+    ]
+  },
+  {
+    "slug": "plan-rope-of-climbing",
+    "name": "Rope of Climbing",
+    "edition": "2024",
+    "source": "EFA",
+    "featureTypes": [
+      "MP"
+    ],
+    "featureTypeName": "Magic Item Plan",
+    "classes": [
+      "artificer"
+    ],
+    "description": "A Replicate Magic Item plan. You can create a temporary Rope of Climbing when you finish a long rest, if this is one of the plans you know.",
+    "prerequisites": [
+      {
+        "level": 2,
+        "classSlug": "artificer"
+      }
+    ]
+  },
+  {
+    "slug": "plan-sending-stones",
+    "name": "Sending Stones",
+    "edition": "2024",
+    "source": "EFA",
+    "featureTypes": [
+      "MP"
+    ],
+    "featureTypeName": "Magic Item Plan",
+    "classes": [
+      "artificer"
+    ],
+    "description": "A Replicate Magic Item plan. You can create a temporary Sending Stones when you finish a long rest, if this is one of the plans you know.",
+    "prerequisites": [
+      {
+        "level": 2,
+        "classSlug": "artificer"
+      }
+    ]
+  },
+  {
+    "slug": "plan-shield-plus1",
+    "name": "Shield +1",
+    "edition": "2024",
+    "source": "EFA",
+    "featureTypes": [
+      "MP"
+    ],
+    "featureTypeName": "Magic Item Plan",
+    "classes": [
+      "artificer"
+    ],
+    "description": "A Replicate Magic Item plan. You can create a temporary Shield +1 when you finish a long rest, if this is one of the plans you know.",
+    "prerequisites": [
+      {
+        "level": 2,
+        "classSlug": "artificer"
+      }
+    ]
+  },
+  {
+    "slug": "plan-wand-of-magic-detection",
+    "name": "Wand of Magic Detection",
+    "edition": "2024",
+    "source": "EFA",
+    "featureTypes": [
+      "MP"
+    ],
+    "featureTypeName": "Magic Item Plan",
+    "classes": [
+      "artificer"
+    ],
+    "description": "A Replicate Magic Item plan. You can create a temporary Wand of Magic Detection when you finish a long rest, if this is one of the plans you know.",
+    "prerequisites": [
+      {
+        "level": 2,
+        "classSlug": "artificer"
+      }
+    ]
+  },
+  {
+    "slug": "plan-wand-of-secrets",
+    "name": "Wand of Secrets",
+    "edition": "2024",
+    "source": "EFA",
+    "featureTypes": [
+      "MP"
+    ],
+    "featureTypeName": "Magic Item Plan",
+    "classes": [
+      "artificer"
+    ],
+    "description": "A Replicate Magic Item plan. You can create a temporary Wand of Secrets when you finish a long rest, if this is one of the plans you know.",
+    "prerequisites": [
+      {
+        "level": 2,
+        "classSlug": "artificer"
+      }
+    ]
+  },
+  {
+    "slug": "plan-wand-of-the-war-mage-plus1",
+    "name": "Wand of the War Mage +1",
+    "edition": "2024",
+    "source": "EFA",
+    "featureTypes": [
+      "MP"
+    ],
+    "featureTypeName": "Magic Item Plan",
+    "classes": [
+      "artificer"
+    ],
+    "description": "A Replicate Magic Item plan. You can create a temporary Wand of the War Mage +1 when you finish a long rest, if this is one of the plans you know.",
+    "prerequisites": [
+      {
+        "level": 2,
+        "classSlug": "artificer"
+      }
+    ]
+  },
+  {
+    "slug": "plan-weapon-plus1",
+    "name": "Weapon +1",
+    "edition": "2024",
+    "source": "EFA",
+    "featureTypes": [
+      "MP"
+    ],
+    "featureTypeName": "Magic Item Plan",
+    "classes": [
+      "artificer"
+    ],
+    "description": "A Replicate Magic Item plan. You can create a temporary Weapon +1 when you finish a long rest, if this is one of the plans you know.",
+    "prerequisites": [
+      {
+        "level": 2,
+        "classSlug": "artificer"
+      }
+    ]
+  },
+  {
+    "slug": "plan-wraps-of-unarmed-power-plus1",
+    "name": "Wraps of Unarmed Power +1",
+    "edition": "2024",
+    "source": "EFA",
+    "featureTypes": [
+      "MP"
+    ],
+    "featureTypeName": "Magic Item Plan",
+    "classes": [
+      "artificer"
+    ],
+    "description": "A Replicate Magic Item plan. You can create a temporary Wraps of Unarmed Power +1 when you finish a long rest, if this is one of the plans you know.",
+    "prerequisites": [
+      {
+        "level": 2,
+        "classSlug": "artificer"
+      }
+    ]
+  },
+  {
+    "slug": "plan-armor-plus1",
+    "name": "Armor +1",
+    "edition": "2024",
+    "source": "EFA",
+    "featureTypes": [
+      "MP"
+    ],
+    "featureTypeName": "Magic Item Plan",
+    "classes": [
+      "artificer"
+    ],
+    "description": "A Replicate Magic Item plan. You can create a temporary Armor +1 when you finish a long rest, if this is one of the plans you know.",
+    "prerequisites": [
+      {
+        "level": 6,
+        "classSlug": "artificer"
+      }
+    ]
+  },
+  {
+    "slug": "plan-boots-of-elvenkind",
+    "name": "Boots of Elvenkind",
+    "edition": "2024",
+    "source": "EFA",
+    "featureTypes": [
+      "MP"
+    ],
+    "featureTypeName": "Magic Item Plan",
+    "classes": [
+      "artificer"
+    ],
+    "description": "A Replicate Magic Item plan. You can create a temporary Boots of Elvenkind when you finish a long rest, if this is one of the plans you know.",
+    "prerequisites": [
+      {
+        "level": 6,
+        "classSlug": "artificer"
+      }
+    ]
+  },
+  {
+    "slug": "plan-boots-of-the-winding-path",
+    "name": "Boots of the Winding Path",
+    "edition": "2024",
+    "source": "EFA",
+    "featureTypes": [
+      "MP"
+    ],
+    "featureTypeName": "Magic Item Plan",
+    "classes": [
+      "artificer"
+    ],
+    "description": "A Replicate Magic Item plan. You can create a temporary Boots of the Winding Path when you finish a long rest, if this is one of the plans you know.",
+    "prerequisites": [
+      {
+        "level": 6,
+        "classSlug": "artificer"
+      }
+    ]
+  },
+  {
+    "slug": "plan-cloak-of-elvenkind",
+    "name": "Cloak of Elvenkind",
+    "edition": "2024",
+    "source": "EFA",
+    "featureTypes": [
+      "MP"
+    ],
+    "featureTypeName": "Magic Item Plan",
+    "classes": [
+      "artificer"
+    ],
+    "description": "A Replicate Magic Item plan. You can create a temporary Cloak of Elvenkind when you finish a long rest, if this is one of the plans you know.",
+    "prerequisites": [
+      {
+        "level": 6,
+        "classSlug": "artificer"
+      }
+    ]
+  },
+  {
+    "slug": "plan-cloak-of-the-manta-ray",
+    "name": "Cloak of the Manta Ray",
+    "edition": "2024",
+    "source": "EFA",
+    "featureTypes": [
+      "MP"
+    ],
+    "featureTypeName": "Magic Item Plan",
+    "classes": [
+      "artificer"
+    ],
+    "description": "A Replicate Magic Item plan. You can create a temporary Cloak of the Manta Ray when you finish a long rest, if this is one of the plans you know.",
+    "prerequisites": [
+      {
+        "level": 6,
+        "classSlug": "artificer"
+      }
+    ]
+  },
+  {
+    "slug": "plan-dazzling-weapon",
+    "name": "Dazzling Weapon",
+    "edition": "2024",
+    "source": "EFA",
+    "featureTypes": [
+      "MP"
+    ],
+    "featureTypeName": "Magic Item Plan",
+    "classes": [
+      "artificer"
+    ],
+    "description": "A Replicate Magic Item plan. You can create a temporary Dazzling Weapon when you finish a long rest, if this is one of the plans you know.",
+    "prerequisites": [
+      {
+        "level": 6,
+        "classSlug": "artificer"
+      }
+    ]
+  },
+  {
+    "slug": "plan-eyes-of-charming",
+    "name": "Eyes of Charming",
+    "edition": "2024",
+    "source": "EFA",
+    "featureTypes": [
+      "MP"
+    ],
+    "featureTypeName": "Magic Item Plan",
+    "classes": [
+      "artificer"
+    ],
+    "description": "A Replicate Magic Item plan. You can create a temporary Eyes of Charming when you finish a long rest, if this is one of the plans you know.",
+    "prerequisites": [
+      {
+        "level": 6,
+        "classSlug": "artificer"
+      }
+    ]
+  },
+  {
+    "slug": "plan-eyes-of-minute-seeing",
+    "name": "Eyes of Minute Seeing",
+    "edition": "2024",
+    "source": "EFA",
+    "featureTypes": [
+      "MP"
+    ],
+    "featureTypeName": "Magic Item Plan",
+    "classes": [
+      "artificer"
+    ],
+    "description": "A Replicate Magic Item plan. You can create a temporary Eyes of Minute Seeing when you finish a long rest, if this is one of the plans you know.",
+    "prerequisites": [
+      {
+        "level": 6,
+        "classSlug": "artificer"
+      }
+    ]
+  },
+  {
+    "slug": "plan-gloves-of-thievery",
+    "name": "Gloves of Thievery",
+    "edition": "2024",
+    "source": "EFA",
+    "featureTypes": [
+      "MP"
+    ],
+    "featureTypeName": "Magic Item Plan",
+    "classes": [
+      "artificer"
+    ],
+    "description": "A Replicate Magic Item plan. You can create a temporary Gloves of Thievery when you finish a long rest, if this is one of the plans you know.",
+    "prerequisites": [
+      {
+        "level": 6,
+        "classSlug": "artificer"
+      }
+    ]
+  },
+  {
+    "slug": "plan-helm-of-awareness",
+    "name": "Helm of Awareness",
+    "edition": "2024",
+    "source": "EFA",
+    "featureTypes": [
+      "MP"
+    ],
+    "featureTypeName": "Magic Item Plan",
+    "classes": [
+      "artificer"
+    ],
+    "description": "A Replicate Magic Item plan. You can create a temporary Helm of Awareness when you finish a long rest, if this is one of the plans you know.",
+    "prerequisites": [
+      {
+        "level": 6,
+        "classSlug": "artificer"
+      }
+    ]
+  },
+  {
+    "slug": "plan-lantern-of-revealing",
+    "name": "Lantern of Revealing",
+    "edition": "2024",
+    "source": "EFA",
+    "featureTypes": [
+      "MP"
+    ],
+    "featureTypeName": "Magic Item Plan",
+    "classes": [
+      "artificer"
+    ],
+    "description": "A Replicate Magic Item plan. You can create a temporary Lantern of Revealing when you finish a long rest, if this is one of the plans you know.",
+    "prerequisites": [
+      {
+        "level": 6,
+        "classSlug": "artificer"
+      }
+    ]
+  },
+  {
+    "slug": "plan-mind-sharpener",
+    "name": "Mind Sharpener",
+    "edition": "2024",
+    "source": "EFA",
+    "featureTypes": [
+      "MP"
+    ],
+    "featureTypeName": "Magic Item Plan",
+    "classes": [
+      "artificer"
+    ],
+    "description": "A Replicate Magic Item plan. You can create a temporary Mind Sharpener when you finish a long rest, if this is one of the plans you know.",
+    "prerequisites": [
+      {
+        "level": 6,
+        "classSlug": "artificer"
+      }
+    ]
+  },
+  {
+    "slug": "plan-necklace-of-adaptation",
+    "name": "Necklace of Adaptation",
+    "edition": "2024",
+    "source": "EFA",
+    "featureTypes": [
+      "MP"
+    ],
+    "featureTypeName": "Magic Item Plan",
+    "classes": [
+      "artificer"
+    ],
+    "description": "A Replicate Magic Item plan. You can create a temporary Necklace of Adaptation when you finish a long rest, if this is one of the plans you know.",
+    "prerequisites": [
+      {
+        "level": 6,
+        "classSlug": "artificer"
+      }
+    ]
+  },
+  {
+    "slug": "plan-pipes-of-haunting",
+    "name": "Pipes of Haunting",
+    "edition": "2024",
+    "source": "EFA",
+    "featureTypes": [
+      "MP"
+    ],
+    "featureTypeName": "Magic Item Plan",
+    "classes": [
+      "artificer"
+    ],
+    "description": "A Replicate Magic Item plan. You can create a temporary Pipes of Haunting when you finish a long rest, if this is one of the plans you know.",
+    "prerequisites": [
+      {
+        "level": 6,
+        "classSlug": "artificer"
+      }
+    ]
+  },
+  {
+    "slug": "plan-repulsion-shield",
+    "name": "Repulsion Shield",
+    "edition": "2024",
+    "source": "EFA",
+    "featureTypes": [
+      "MP"
+    ],
+    "featureTypeName": "Magic Item Plan",
+    "classes": [
+      "artificer"
+    ],
+    "description": "A Replicate Magic Item plan. You can create a temporary Repulsion Shield when you finish a long rest, if this is one of the plans you know.",
+    "prerequisites": [
+      {
+        "level": 6,
+        "classSlug": "artificer"
+      }
+    ]
+  },
+  {
+    "slug": "plan-ring-of-swimming",
+    "name": "Ring of Swimming",
+    "edition": "2024",
+    "source": "EFA",
+    "featureTypes": [
+      "MP"
+    ],
+    "featureTypeName": "Magic Item Plan",
+    "classes": [
+      "artificer"
+    ],
+    "description": "A Replicate Magic Item plan. You can create a temporary Ring of Swimming when you finish a long rest, if this is one of the plans you know.",
+    "prerequisites": [
+      {
+        "level": 6,
+        "classSlug": "artificer"
+      }
+    ]
+  },
+  {
+    "slug": "plan-ring-of-water-walking",
+    "name": "Ring of Water Walking",
+    "edition": "2024",
+    "source": "EFA",
+    "featureTypes": [
+      "MP"
+    ],
+    "featureTypeName": "Magic Item Plan",
+    "classes": [
+      "artificer"
+    ],
+    "description": "A Replicate Magic Item plan. You can create a temporary Ring of Water Walking when you finish a long rest, if this is one of the plans you know.",
+    "prerequisites": [
+      {
+        "level": 6,
+        "classSlug": "artificer"
+      }
+    ]
+  },
+  {
+    "slug": "plan-sentinel-shield",
+    "name": "Sentinel Shield",
+    "edition": "2024",
+    "source": "EFA",
+    "featureTypes": [
+      "MP"
+    ],
+    "featureTypeName": "Magic Item Plan",
+    "classes": [
+      "artificer"
+    ],
+    "description": "A Replicate Magic Item plan. You can create a temporary Sentinel Shield when you finish a long rest, if this is one of the plans you know.",
+    "prerequisites": [
+      {
+        "level": 6,
+        "classSlug": "artificer"
+      }
+    ]
+  },
+  {
+    "slug": "plan-spell-refueling-ring",
+    "name": "Spell-Refueling Ring",
+    "edition": "2024",
+    "source": "EFA",
+    "featureTypes": [
+      "MP"
+    ],
+    "featureTypeName": "Magic Item Plan",
+    "classes": [
+      "artificer"
+    ],
+    "description": "A Replicate Magic Item plan. You can create a temporary Spell-Refueling Ring when you finish a long rest, if this is one of the plans you know.",
+    "prerequisites": [
+      {
+        "level": 6,
+        "classSlug": "artificer"
+      }
+    ]
+  },
+  {
+    "slug": "plan-wand-of-magic-missiles",
+    "name": "Wand of Magic Missiles",
+    "edition": "2024",
+    "source": "EFA",
+    "featureTypes": [
+      "MP"
+    ],
+    "featureTypeName": "Magic Item Plan",
+    "classes": [
+      "artificer"
+    ],
+    "description": "A Replicate Magic Item plan. You can create a temporary Wand of Magic Missiles when you finish a long rest, if this is one of the plans you know.",
+    "prerequisites": [
+      {
+        "level": 6,
+        "classSlug": "artificer"
+      }
+    ]
+  },
+  {
+    "slug": "plan-wand-of-web",
+    "name": "Wand of Web",
+    "edition": "2024",
+    "source": "EFA",
+    "featureTypes": [
+      "MP"
+    ],
+    "featureTypeName": "Magic Item Plan",
+    "classes": [
+      "artificer"
+    ],
+    "description": "A Replicate Magic Item plan. You can create a temporary Wand of Web when you finish a long rest, if this is one of the plans you know.",
+    "prerequisites": [
+      {
+        "level": 6,
+        "classSlug": "artificer"
+      }
+    ]
+  },
+  {
+    "slug": "plan-weapon-of-warning",
+    "name": "Weapon of Warning",
+    "edition": "2024",
+    "source": "EFA",
+    "featureTypes": [
+      "MP"
+    ],
+    "featureTypeName": "Magic Item Plan",
+    "classes": [
+      "artificer"
+    ],
+    "description": "A Replicate Magic Item plan. You can create a temporary Weapon of Warning when you finish a long rest, if this is one of the plans you know.",
+    "prerequisites": [
+      {
+        "level": 6,
+        "classSlug": "artificer"
+      }
+    ]
+  },
+  {
+    "slug": "plan-armor-of-resistance",
+    "name": "Armor of Resistance",
+    "edition": "2024",
+    "source": "EFA",
+    "featureTypes": [
+      "MP"
+    ],
+    "featureTypeName": "Magic Item Plan",
+    "classes": [
+      "artificer"
+    ],
+    "description": "A Replicate Magic Item plan. You can create a temporary Armor of Resistance when you finish a long rest, if this is one of the plans you know.",
+    "prerequisites": [
+      {
+        "level": 10,
+        "classSlug": "artificer"
+      }
+    ]
+  },
+  {
+    "slug": "plan-dagger-of-venom",
+    "name": "Dagger of Venom",
+    "edition": "2024",
+    "source": "EFA",
+    "featureTypes": [
+      "MP"
+    ],
+    "featureTypeName": "Magic Item Plan",
+    "classes": [
+      "artificer"
+    ],
+    "description": "A Replicate Magic Item plan. You can create a temporary Dagger of Venom when you finish a long rest, if this is one of the plans you know.",
+    "prerequisites": [
+      {
+        "level": 10,
+        "classSlug": "artificer"
+      }
+    ]
+  },
+  {
+    "slug": "plan-elven-chain",
+    "name": "Elven Chain",
+    "edition": "2024",
+    "source": "EFA",
+    "featureTypes": [
+      "MP"
+    ],
+    "featureTypeName": "Magic Item Plan",
+    "classes": [
+      "artificer"
+    ],
+    "description": "A Replicate Magic Item plan. You can create a temporary Elven Chain when you finish a long rest, if this is one of the plans you know.",
+    "prerequisites": [
+      {
+        "level": 10,
+        "classSlug": "artificer"
+      }
+    ]
+  },
+  {
+    "slug": "plan-ring-of-feather-falling",
+    "name": "Ring of Feather Falling",
+    "edition": "2024",
+    "source": "EFA",
+    "featureTypes": [
+      "MP"
+    ],
+    "featureTypeName": "Magic Item Plan",
+    "classes": [
+      "artificer"
+    ],
+    "description": "A Replicate Magic Item plan. You can create a temporary Ring of Feather Falling when you finish a long rest, if this is one of the plans you know.",
+    "prerequisites": [
+      {
+        "level": 10,
+        "classSlug": "artificer"
+      }
+    ]
+  },
+  {
+    "slug": "plan-ring-of-jumping",
+    "name": "Ring of Jumping",
+    "edition": "2024",
+    "source": "EFA",
+    "featureTypes": [
+      "MP"
+    ],
+    "featureTypeName": "Magic Item Plan",
+    "classes": [
+      "artificer"
+    ],
+    "description": "A Replicate Magic Item plan. You can create a temporary Ring of Jumping when you finish a long rest, if this is one of the plans you know.",
+    "prerequisites": [
+      {
+        "level": 10,
+        "classSlug": "artificer"
+      }
+    ]
+  },
+  {
+    "slug": "plan-ring-of-mind-shielding",
+    "name": "Ring of Mind Shielding",
+    "edition": "2024",
+    "source": "EFA",
+    "featureTypes": [
+      "MP"
+    ],
+    "featureTypeName": "Magic Item Plan",
+    "classes": [
+      "artificer"
+    ],
+    "description": "A Replicate Magic Item plan. You can create a temporary Ring of Mind Shielding when you finish a long rest, if this is one of the plans you know.",
+    "prerequisites": [
+      {
+        "level": 10,
+        "classSlug": "artificer"
+      }
+    ]
+  },
+  {
+    "slug": "plan-shield-plus2",
+    "name": "Shield +2",
+    "edition": "2024",
+    "source": "EFA",
+    "featureTypes": [
+      "MP"
+    ],
+    "featureTypeName": "Magic Item Plan",
+    "classes": [
+      "artificer"
+    ],
+    "description": "A Replicate Magic Item plan. You can create a temporary Shield +2 when you finish a long rest, if this is one of the plans you know.",
+    "prerequisites": [
+      {
+        "level": 10,
+        "classSlug": "artificer"
+      }
+    ]
+  },
+  {
+    "slug": "plan-wand-of-the-war-mage-plus2",
+    "name": "Wand of the War Mage +2",
+    "edition": "2024",
+    "source": "EFA",
+    "featureTypes": [
+      "MP"
+    ],
+    "featureTypeName": "Magic Item Plan",
+    "classes": [
+      "artificer"
+    ],
+    "description": "A Replicate Magic Item plan. You can create a temporary Wand of the War Mage +2 when you finish a long rest, if this is one of the plans you know.",
+    "prerequisites": [
+      {
+        "level": 10,
+        "classSlug": "artificer"
+      }
+    ]
+  },
+  {
+    "slug": "plan-weapon-plus2",
+    "name": "Weapon +2",
+    "edition": "2024",
+    "source": "EFA",
+    "featureTypes": [
+      "MP"
+    ],
+    "featureTypeName": "Magic Item Plan",
+    "classes": [
+      "artificer"
+    ],
+    "description": "A Replicate Magic Item plan. You can create a temporary Weapon +2 when you finish a long rest, if this is one of the plans you know.",
+    "prerequisites": [
+      {
+        "level": 10,
+        "classSlug": "artificer"
+      }
+    ]
+  },
+  {
+    "slug": "plan-wraps-of-unarmed-power-plus2",
+    "name": "Wraps of Unarmed Power +2",
+    "edition": "2024",
+    "source": "EFA",
+    "featureTypes": [
+      "MP"
+    ],
+    "featureTypeName": "Magic Item Plan",
+    "classes": [
+      "artificer"
+    ],
+    "description": "A Replicate Magic Item plan. You can create a temporary Wraps of Unarmed Power +2 when you finish a long rest, if this is one of the plans you know.",
+    "prerequisites": [
+      {
+        "level": 10,
+        "classSlug": "artificer"
+      }
+    ]
+  },
+  {
+    "slug": "plan-armor-plus2",
+    "name": "Armor +2",
+    "edition": "2024",
+    "source": "EFA",
+    "featureTypes": [
+      "MP"
+    ],
+    "featureTypeName": "Magic Item Plan",
+    "classes": [
+      "artificer"
+    ],
+    "description": "A Replicate Magic Item plan. You can create a temporary Armor +2 when you finish a long rest, if this is one of the plans you know.",
+    "prerequisites": [
+      {
+        "level": 14,
+        "classSlug": "artificer"
+      }
+    ]
+  },
+  {
+    "slug": "plan-arrow-catching-shield",
+    "name": "Arrow-Catching Shield",
+    "edition": "2024",
+    "source": "EFA",
+    "featureTypes": [
+      "MP"
+    ],
+    "featureTypeName": "Magic Item Plan",
+    "classes": [
+      "artificer"
+    ],
+    "description": "A Replicate Magic Item plan. You can create a temporary Arrow-Catching Shield when you finish a long rest, if this is one of the plans you know.",
+    "prerequisites": [
+      {
+        "level": 14,
+        "classSlug": "artificer"
+      }
+    ]
+  },
+  {
+    "slug": "plan-flame-tongue",
+    "name": "Flame Tongue",
+    "edition": "2024",
+    "source": "EFA",
+    "featureTypes": [
+      "MP"
+    ],
+    "featureTypeName": "Magic Item Plan",
+    "classes": [
+      "artificer"
+    ],
+    "description": "A Replicate Magic Item plan. You can create a temporary Flame Tongue when you finish a long rest, if this is one of the plans you know.",
+    "prerequisites": [
+      {
+        "level": 14,
+        "classSlug": "artificer"
+      }
+    ]
+  },
+  {
+    "slug": "plan-ring-of-free-action",
+    "name": "Ring of Free Action",
+    "edition": "2024",
+    "source": "EFA",
+    "featureTypes": [
+      "MP"
+    ],
+    "featureTypeName": "Magic Item Plan",
+    "classes": [
+      "artificer"
+    ],
+    "description": "A Replicate Magic Item plan. You can create a temporary Ring of Free Action when you finish a long rest, if this is one of the plans you know.",
+    "prerequisites": [
+      {
+        "level": 14,
+        "classSlug": "artificer"
+      }
+    ]
+  },
+  {
+    "slug": "plan-ring-of-protection",
+    "name": "Ring of Protection",
+    "edition": "2024",
+    "source": "EFA",
+    "featureTypes": [
+      "MP"
+    ],
+    "featureTypeName": "Magic Item Plan",
+    "classes": [
+      "artificer"
+    ],
+    "description": "A Replicate Magic Item plan. You can create a temporary Ring of Protection when you finish a long rest, if this is one of the plans you know.",
+    "prerequisites": [
+      {
+        "level": 14,
+        "classSlug": "artificer"
+      }
+    ]
+  },
+  {
+    "slug": "plan-ring-of-the-ram",
+    "name": "Ring of the Ram",
+    "edition": "2024",
+    "source": "EFA",
+    "featureTypes": [
+      "MP"
+    ],
+    "featureTypeName": "Magic Item Plan",
+    "classes": [
+      "artificer"
+    ],
+    "description": "A Replicate Magic Item plan. You can create a temporary Ring of the Ram when you finish a long rest, if this is one of the plans you know.",
+    "prerequisites": [
+      {
+        "level": 14,
+        "classSlug": "artificer"
+      }
+    ]
   }
 ]

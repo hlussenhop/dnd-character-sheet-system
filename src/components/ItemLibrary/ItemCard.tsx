@@ -1,5 +1,5 @@
 import React from 'react';
-import type { LibraryItem } from '../../utils/itemLibrary';
+import { formatCopperPrice, type LibraryItem } from '../../utils/itemLibrary';
 import { monsterSourceLabel } from '../../utils/monsterUtils';
 
 interface ItemCardProps {
@@ -26,8 +26,8 @@ const RARITY_TEXT: Record<string, string> = {
 };
 
 const priceLabel = (item: LibraryItem): string | null => {
-  if (item.kind !== 'gear' || item.costCp === null) return null;
-  return item.summary;
+  if (item.costCp === null) return null;
+  return item.kind === 'gear' ? item.summary : formatCopperPrice(item.costCp);
 };
 
 export const ItemCard: React.FC<ItemCardProps> = ({ item, onView }) => {

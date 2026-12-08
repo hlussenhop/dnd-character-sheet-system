@@ -22,7 +22,8 @@ function getSpellcastingAbility(classSlug: string): 'INT' | 'WIS' | 'CHA' {
 export function initializeSpellcasting(
   characterClass: string,
   level: number,
-  abilities: Record<string, number>
+  abilities: Record<string, number>,
+  edition?: '2014' | '2024',
 ): Character['spellcasting'] | undefined {
 
   const slotRules = SPELL_SLOT_TABLES[characterClass];
@@ -36,11 +37,11 @@ export function initializeSpellcasting(
   // Initialize based on learning type
   switch (learningRules.type) {
     case 'prepared':
-      return createPreparedCaster(characterClass, level, spellSlots, abilities);
+      return createPreparedCaster(characterClass, level, spellSlots, abilities, edition);
     case 'known':
-      return createKnownCaster(characterClass, level, spellSlots, abilities, learningRules);
+      return createKnownCaster(characterClass, level, spellSlots, abilities, learningRules, edition);
     case 'spellbook':
-      return createSpellbookCaster(characterClass, level, spellSlots, abilities);
+      return createSpellbookCaster(characterClass, level, spellSlots, abilities, edition);
     default:
       return undefined;
   }
@@ -50,11 +51,12 @@ function createPreparedCaster(
   classSlug: string,
   level: number,
   spellSlots: number[],
-  abilities: Record<string, number>
+  abilities: Record<string, number>,
+  edition?: '2014' | '2024',
 ): Character['spellcasting'] {
 
-  const cantrips = getCantripsByClass(classSlug).map((s: AppSpell) => s.slug);
-  const availableSpells = getLeveledSpellsByClass(classSlug, level).map((s: AppSpell) => s.slug);
+  const cantrips = getCantripsByClass(classSlug, edition).map((s: AppSpell) => s.slug);
+  const availableSpells = getLeveledSpellsByClass(classSlug, level, edition).map((s: AppSpell) => s.slug);
   const ability = getSpellcastingAbility(classSlug);
 
   return {
@@ -76,12 +78,13 @@ function createKnownCaster(
   level: number,
   spellSlots: number[],
   abilities: Record<string, number>,
-  learningRules: SpellLearningRules
+  learningRules: SpellLearningRules,
+  edition?: '2014' | '2024',
 ): Character['spellcasting'] {
 
-  const cantrips = getCantripsByClass(classSlug).map((s: AppSpell) => s.slug);
+  const cantrips = getCantripsByClass(classSlug, edition).map((s: AppSpell) => s.slug);
   const spellsKnownLimit = learningRules.spellsKnown?.[level - 1] || 0;
-  const availableSpells = getLeveledSpellsByClass(classSlug, level).slice(0, spellsKnownLimit).map((s: AppSpell) => s.slug);
+  const availableSpells = getLeveledSpellsByClass(classSlug, level, edition).slice(0, spellsKnownLimit).map((s: AppSpell) => s.slug);
   const ability = getSpellcastingAbility(classSlug);
 
   return {
@@ -101,10 +104,11 @@ function createSpellbookCaster(
   classSlug: string,
   _level: number,
   spellSlots: number[],
-  abilities: Record<string, number>
+  abilities: Record<string, number>,
+  edition?: '2014' | '2024',
 ): Character['spellcasting'] {
 
-  const cantrips = getCantripsByClass(classSlug).map((s: AppSpell) => s.slug);
+  const cantrips = getCantripsByClass(classSlug, edition).map((s: AppSpell) => s.slug);
   const ability = getSpellcastingAbility(classSlug);
 
   return {
@@ -136,19 +140,19 @@ export function updateSpellcastingOnLevelUp(
   const newSpellSlots = slotRules.byLevel?.[newLevel] || character.spellcasting.spellSlots;
 
   // Update cantrips known
-  const newCantrips = getCantripsByClass(classSlug).map((s: AppSpell) => s.slug);
+  const newCantrips = getCantripsByClass(classSlug, character.edition).map((s: AppSpell) => s.slug);
 
   // Update spell access based on type
   let spellUpdates = {};
   switch (learningRules.type) {
     case 'prepared': {
-      const availableSpells = getLeveledSpellsByClass(classSlug, newLevel).map((s: AppSpell) => s.slug);
+      const availableSpells = getLeveledSpellsByClass(classSlug, newLevel, character.edition).map((s: AppSpell) => s.slug);
       spellUpdates = { spellsKnown: availableSpells };
       break;
     }
     case 'known': {
       const spellsKnownLimit = learningRules.spellsKnown?.[newLevel - 1] || character.spellcasting.spellsKnown?.length || 0;
-      const knownSpells = getLeveledSpellsByClass(classSlug, newLevel).slice(0, spellsKnownLimit).map((s: AppSpell) => s.slug);
+      const knownSpells = getLeveledSpellsByClass(classSlug, newLevel, character.edition).slice(0, spellsKnownLimit).map((s: AppSpell) => s.slug);
       spellUpdates = { spellsKnown: knownSpells };
       break;
     }

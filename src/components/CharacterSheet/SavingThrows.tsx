@@ -3,6 +3,7 @@ import { Character, AbilityName } from '../../types/dnd';
 import { createSavingThrowRoll, createAdvantageRoll, createDisadvantageRoll, DiceRoll } from '../../services/diceService';
 import { formatModifier } from '../../utils/formatters';
 import { sumMagicBonus } from '../../utils/magicItemInventory';
+import { soulOfArtificeSaveBonus } from '../../utils/artificer';
 import { useMagicItemIndex } from '../../hooks/useMagicItemIndex';
 import { findClassData, primaryClassSlug } from '../../utils/multiclass';
 import type { LayoutMode } from './AbilityScores';
@@ -45,9 +46,10 @@ export const SavingThrows: React.FC<SavingThrowsProps> = ({
   const hasGnomishCunning = character.featuresAndTraits?.speciesTraits?.includes('Gnomish Cunning');
   const magicIndex = useMagicItemIndex();
   const magicSaves = sumMagicBonus(character, magicIndex, 'bonusSavingThrow');
+  const artificeSaves = soulOfArtificeSaveBonus(character);
 
   const saveModifierFor = (abilityName: AbilityName, proficient: boolean) =>
-    character.abilities[abilityName].modifier + (proficient ? character.proficiencyBonus : 0) + magicSaves;
+    character.abilities[abilityName].modifier + (proficient ? character.proficiencyBonus : 0) + magicSaves + artificeSaves;
 
   const abilities: AbilityName[] = ['STR', 'DEX', 'CON', 'INT', 'WIS', 'CHA'];
 
@@ -66,7 +68,7 @@ export const SavingThrows: React.FC<SavingThrowsProps> = ({
         roll = createDisadvantageRoll(`${abilityName} Save`, saveModifier);
         break;
       default:
-        roll = createSavingThrowRoll(abilityName, ability.modifier + magicSaves, character.proficiencyBonus, isProficient);
+        roll = createSavingThrowRoll(abilityName, ability.modifier + magicSaves + artificeSaves, character.proficiencyBonus, isProficient);
     }
 
     // Create detailed results for display

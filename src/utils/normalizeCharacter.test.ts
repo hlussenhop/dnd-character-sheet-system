@@ -51,4 +51,26 @@ describe('normalizeCharacter', () => {
     expect(normalized.hitDice).toEqual({ current: 1, max: 1, dieType: 8 });
     expect(normalized.weaponMastery).toEqual([]);
   });
+
+  it('keeps titled notes when the cloud stores the list as an object', () => {
+    const character = {
+      id: 'c1',
+      level: 1,
+      notes: { 0: { id: 'n1', title: 'Inn', body: 'Upstairs' } },
+      featuresAndTraits: {
+        personality: '',
+        ideals: '',
+        bonds: '',
+        flaws: '',
+        classFeatures: [],
+        speciesTraits: [],
+        backgroundFeatures: [],
+        musicalInstrumentProficiencies: [],
+      },
+    } as unknown as Character;
+
+    expect(normalizeCharacter(character).notes).toEqual([
+      { id: 'n1', title: 'Inn', body: 'Upstairs' },
+    ]);
+  });
 });

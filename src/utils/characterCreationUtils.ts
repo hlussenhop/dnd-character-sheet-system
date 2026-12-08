@@ -1,8 +1,11 @@
 import { CharacterCreationData, Character, AbilityName, SkillName } from '../types/dnd';
-import { findSpeciesBySlug, loadClasses, getBackground, getSubclass, PROFICIENCY_BONUSES, getModifier, SKILL_TO_ABILITY, ALL_SKILLS, getHitDieForClass, resolveFeatSlug } from '../services/dataService';
+import { findSpeciesBySlug, loadClasses, getBackground, PROFICIENCY_BONUSES, getModifier, SKILL_TO_ABILITY, ALL_SKILLS, getHitDieForClass, resolveFeatSlug } from '../services/dataService';
 import { backgroundFeatSlug, grantedBackgroundSkills, grantedBackgroundTools, toSkillName } from './backgroundUtils';
 import { migrateSpellSelectionToCharacter } from '../utils/spellUtils';
-import { addItemToInventoryByName, addStartingGear } from '../utils/equipmentMatching';
+import { addStartingGear, matchBackgroundGear } from '../utils/equipmentMatching';
+import { equipStartingGear } from './startingEquipment';
+import { CUSTOM_ITEM_PREFIX } from './customItems';
+import { generateUUID } from '../services/diceService';
 import { BASE_ARMOR_CLASS } from '../constants/combat';
 import { log } from './logger';
 import { clampAssignedScore, resolveSpeciesAbilityBonuses } from './speciesAbilityUtils';
@@ -12,6 +15,9 @@ import { getClassLanguages, getSpeciesLanguages, parseBackgroundLanguageChoices 
 import { subclassFeaturesUpToLevel } from './subclassCatalog';
 import { applyFeatAbilityIncreases, resolveFeatGrants } from './featGrantUtils';
 import { applyOptionalFeatureGrants, getOptionalFeature, resolveOptionalFeatureSlug } from './optionalFeatures';
+import { recordedClassFeatureNames } from '../data/classProgression';
+import { apply2024ResourceScales, getClassProgression } from './levelUpUtils';
+import { applySubclassProficiencies, ensureArtificerResources, subclassGrantedSpells } from './artificer';
 
 /**
  * Every feat a new character has: picked feats, the 2024 Origin, species and Versatile feats,
@@ -218,50 +224,48 @@ export const calculateCharacterStats = (data: CharacterCreationData): Character 
   // 3.5. Calculate Inventory from Equipment Choices
   const inventory: Character['inventory'] = [];
 
-  // Add items from class equipment choices
-  if (data.equipmentChoices) {
+  // 2014 starting wealth replaces both class and background gear; 2024 option B replaces the background's.
+  const tookGold = data.equipmentChoice === 'gold';
+  let startingGold = tookGold ? (data.equipmentGold ?? (data.edition === '2024' ? 50 : 0)) : 0;
+
+  if (data.equipmentChoices && !(tookGold && data.edition !== '2024')) {
     data.equipmentChoices.forEach(choice => {
-      if (choice.selected !== null && choice.selected !== undefined) {
-        const selectedBundle = choice.options[choice.selected];
-        selectedBundle.forEach(item => {
-          addStartingGear(inventory, item, data.edition);
-        });
-
-      }
-
+      if (choice.selected === null || choice.selected === undefined) return;
+      (choice.options[choice.selected] ?? []).forEach(item => {
+        if (item.type === 'coins') {
+          startingGold += item.quantity;
+          return;
+        }
+        if (item.pick && !item.slug) return;
+        addStartingGear(inventory, item, data.edition);
+      });
     });
-
   }
 
-  // Add background equipment. A trailing "15 gp" is pocket money, not an item.
-  let backgroundGold = 0;
-  if (backgroundData?.equipment) {
+  // Background gear. A trailing "15 gp" is pocket money, not an item.
+  if (backgroundData?.equipment && !tookGold) {
     const backgroundEquipment = Array.isArray(backgroundData.equipment)
       ? backgroundData.equipment
       : [backgroundData.equipment];
-    
-    backgroundEquipment.forEach(itemName => {
-      const coins = /^(\d+) gp$/.exec(itemName.trim());
-      if (coins) {
-        backgroundGold += Number(coins[1]);
+    const tools = grantedBackgroundTools(backgroundData, data);
+
+    backgroundEquipment.forEach(entry => {
+      // "Waterskin 26 GP": some printed lists run the coins into the last item
+      const coins = /^(.*?)\s*(\d+) gp$/i.exec(entry.trim());
+      if (coins) startingGold += Number(coins[2]);
+      const itemName = coins ? coins[1] : entry;
+      if (!itemName) return;
+      const line = matchBackgroundGear(itemName, data.edition, tools);
+      if (line.equipment) {
+        addStartingGear(inventory, { name: line.equipment.name, slug: line.equipment.slug, quantity: line.quantity }, data.edition);
         return;
       }
-      // Try to match the background equipment name to equipment database
-      const results = addItemToInventoryByName(itemName, 1, data.edition);
-      
-      // Process each result (can be multiple if pack expanded)
-      results.forEach(result => {
-          // Check if item already exists in inventory
-          const existingItem = inventory.find(inv => inv.equipmentSlug === result.equipmentSlug);
-          if (existingItem) {
-            existingItem.quantity += result.quantity;
-          } else {
-            inventory.push({
-              equipmentSlug: result.equipmentSlug,
-              quantity: result.quantity,
-              equipped: false,
-            });
-          }      });
+      inventory.push({
+        equipmentSlug: `${CUSTOM_ITEM_PREFIX}${generateUUID()}`,
+        quantity: line.quantity,
+        equipped: false,
+        customItem: { name: line.name, category: 'Other' },
+      });
     });
   }
 
@@ -307,24 +311,19 @@ export const calculateCharacterStats = (data: CharacterCreationData): Character 
       Object.fromEntries(
         Object.entries(finalAbilities).map(([key, value]) => [key, value.score])
       ) as Record<string, number>,
-      level
+      level,
+      data.edition,
     );
-    const granted = (getSubclass(data.subclassSlug)?.grantedSpells ?? [])
-      .filter(grant => grant.level <= level)
-      .flatMap(grant => grant.slugs);
+    const granted = subclassGrantedSpells(data.subclassSlug, level);
     if (spellcastingData && granted.length > 0) {
-      const merge = (current?: string[]) => [...new Set([...(current ?? []), ...granted])];
-      if (spellcastingData.spellbook) {
-        spellcastingData = {
-          ...spellcastingData,
-          spellbook: merge(spellcastingData.spellbook),
-          preparedSpells: merge(spellcastingData.preparedSpells),
-        };
-      } else if (spellcastingData.preparedSpells) {
-        spellcastingData = { ...spellcastingData, preparedSpells: merge(spellcastingData.preparedSpells) };
-      } else if (spellcastingData.spellsKnown) {
-        spellcastingData = { ...spellcastingData, spellsKnown: merge(spellcastingData.spellsKnown) };
-      }
+      const always = [...new Set(granted)];
+      const without = (current?: string[]) => (current ?? []).filter(slug => !always.includes(slug));
+      spellcastingData = {
+        ...spellcastingData,
+        alwaysPrepared: always,
+        preparedSpells: without(spellcastingData.preparedSpells),
+        spellsKnown: spellcastingData.spellsKnown ? without(spellcastingData.spellsKnown) : spellcastingData.spellsKnown,
+      };
     }
   }
 
@@ -348,12 +347,16 @@ export const calculateCharacterStats = (data: CharacterCreationData): Character 
   const initiative = finalAbilities.DEX.modifier + (speciesGrants.initiativeProficiency ? pb : 0) + speciesGrants.initiativeBonus;
 
   // 8. Load Features and Traits
+  const progression = getClassProgression(classData.slug, data.edition);
+  const progressionFeatures = progression
+    ? recordedClassFeatureNames(progression.features, level)
+    : [];
   const featuresAndTraits: Character['featuresAndTraits'] = {
     personality: data.personality || '',
     ideals: data.ideals || '',
     bonds: data.bonds || '',
     flaws: data.flaws || '',
-    classFeatures: classData.class_features || [],
+    classFeatures: progressionFeatures.length > 0 ? progressionFeatures : (classData.class_features || []),
     speciesTraits: mergedTraits,
     backgroundFeatures: backgroundData?.feature ? [{
       name: backgroundData.feature,
@@ -422,6 +425,7 @@ export const calculateCharacterStats = (data: CharacterCreationData): Character 
       weapons: Array.from(new Set([...(classData.proficiencies?.weapons || []), ...speciesGrants.weapons])),
       tools: Array.from(new Set([
         ...(classData.proficiencies?.tools || []),
+        ...(data.artisanTools ?? []),
         ...(backgroundData ? grantedBackgroundTools(backgroundData, data) : []),
         ...speciesGrants.tools,
       ])),
@@ -430,6 +434,7 @@ export const calculateCharacterStats = (data: CharacterCreationData): Character 
      spellcasting: spellcastingData,
      srdFeatures,
      subclass: data.subclassSlug,
+     subclassFeatureChoices: data.subclassFeatureChoices,
      experiencePoints: 0,
      feats: allFeats, // Legacy support
      selectedFightingStyle: data.selectedFightingStyle,
@@ -437,6 +442,9 @@ export const calculateCharacterStats = (data: CharacterCreationData): Character 
      trinket: data.selectedTrinket,
      expertiseSkills: data.expertiseSkills,
      weaponMastery: data.weaponMastery,
+     spellMastery: data.spellMastery,
+     signatureSpells: data.signatureSpells,
+     mysticArcanum: data.mysticArcanum,
      divineOrder: data.divineOrder,
      primalOrder: data.primalOrder,
      fightingStyle: data.fightingStyle,
@@ -447,7 +455,7 @@ export const calculateCharacterStats = (data: CharacterCreationData): Character 
     currency: {
       cp: 0,
       sp: 0,
-      gp: backgroundGold,
+      gp: startingGold,
       pp: 0,
     },
 
@@ -462,6 +470,11 @@ export const calculateCharacterStats = (data: CharacterCreationData): Character 
 
 
   if (optionalFeatureSlugs.length) applyOptionalFeatureGrants(character, optionalFeatureSlugs);
+  if (character.classSlug === 'artificer') {
+    applySubclassProficiencies(character, data.subclassSlug);
+    ensureArtificerResources(character);
+  }
+  if (character.edition === '2024') apply2024ResourceScales(character);
 
-  return character;
+  return equipStartingGear(character);
 };

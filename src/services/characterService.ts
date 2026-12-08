@@ -12,10 +12,11 @@ import {
   getFeaturesBySubclass,
   aggregateProficiencies,
   getHitDieForClass,
-  SPELL_SLOTS_BY_CLASS,
+  slotsForClass,
   CANTRIPS_KNOWN_BY_CLASS
 } from '../services/dataService';
 import { initializeCharacterResources } from '../utils/resourceUtils';
+import { apply2024ResourceScales } from '../utils/levelUpUtils';
 import { magicAcBonus } from '../utils/magicItemInventory';
 import { equippedShieldBonus, equipmentForSlug } from '../utils/customItems';
 import { addStartingGear } from '../utils/equipmentMatching';
@@ -295,6 +296,7 @@ export const refreshCharacterResources = (character: Character): Character => {
     });
   }
 
+  apply2024ResourceScales(character, true);
   return character;
 };
 
@@ -438,7 +440,7 @@ export const handleLevelUp = async (
     };
 
     if (updatedCharacter.spellcasting) {
-        const classSpellSlots = SPELL_SLOTS_BY_CLASS[classData.slug]?.[newLevel];
+        const classSpellSlots = slotsForClass(classData.slug, newLevel, character.edition);
         if (classSpellSlots) {
             updatedCharacter.spellcasting = {
                 ...updatedCharacter.spellcasting,
@@ -709,7 +711,7 @@ export const handleLevelDown = async (
     };
 
     if (updatedCharacter.spellcasting) {
-        const classSpellSlots = SPELL_SLOTS_BY_CLASS[classData.slug]?.[newLevel];
+        const classSpellSlots = slotsForClass(classData.slug, newLevel, character.edition);
         if (classSpellSlots) {
             updatedCharacter.spellcasting = {
                 ...updatedCharacter.spellcasting,

@@ -57,7 +57,7 @@ export const SpellbookManager: React.FC<SpellbookManagerProps> = ({ selectedChar
   const [sessionMode, setSessionMode] = useState(false);
   const [filters, setFilters] = useState<Omit<SpellFilterState, 'favoriteSlugs'>>({
     searchTerm: '',
-    editionFilter: '2024',
+    editionFilter: selectedCharacter?.edition ?? '2024',
     selectedLevels: [],
     selectedSchools: [],
     selectedClasses: [],
@@ -118,10 +118,13 @@ export const SpellbookManager: React.FC<SpellbookManagerProps> = ({ selectedChar
     setFilters((prev) => ({ ...prev, ...updated }));
   };
 
+  const characterEdition = selectedCharacter?.edition;
+  const editionFilter = characterEdition ?? filters.editionFilter;
+
   const handleResetFilters = () => {
     setFilters({
       searchTerm: '',
-      editionFilter: '2024',
+      editionFilter: characterEdition ?? '2024',
       selectedLevels: [],
       selectedSchools: [],
       selectedClasses: [],
@@ -150,17 +153,19 @@ export const SpellbookManager: React.FC<SpellbookManagerProps> = ({ selectedChar
     const books = new Set<string>();
     SPELL_DATABASE.forEach(spell => {
       if (!spell.book) return;
-      if (filters.editionFilter !== 'all' && spell.source !== filters.editionFilter) return;
+      if (editionFilter !== 'all' && spell.source !== editionFilter) return;
       books.add(spell.book);
     });
     return [...books].sort((a, b) => spellBookLabel(a).localeCompare(spellBookLabel(b)));
-  }, [filters.editionFilter]);
+  }, [editionFilter]);
 
-  // Combined filter state for search/filtering
-  const fullFilterState = useMemo<SpellFilterState>(
-    () => ({ ...filters, favoriteSlugs: favorites }),
-    [filters, favorites]
-  );
+  // Combined filter state for search/filtering. A selected character stays on that edition.
+  const fullFilterState = useMemo<SpellFilterState>(() => {
+    const selectedBooks = !characterEdition || filters.editionFilter === characterEdition
+      ? filters.selectedBooks
+      : [];
+    return { ...filters, editionFilter, selectedBooks, favoriteSlugs: favorites };
+  }, [filters, editionFilter, characterEdition, favorites]);
 
   // Filtered spells for left panel
   const filteredSpells = useMemo(() => {
@@ -339,6 +344,7 @@ export const SpellbookManager: React.FC<SpellbookManagerProps> = ({ selectedChar
           availableSchools={availableSchools}
           availableClasses={availableClasses}
           availableBooks={availableBooks}
+          editions={characterEdition ? [characterEdition] : ['all', '2014', '2024']}
         />
 
         {/* Main 2-column Grid */}

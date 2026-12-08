@@ -2,9 +2,14 @@ import React, { useState } from 'react';
 import { Character } from '../../types/dnd';
 import { FeatModal } from '../FeatModal';
 import { getFeatBySlug } from '../../services/dataService';
+import { SubclassFeatureList } from './SubclassFeatureList';
+import { ClassFeatureList } from './ClassFeatureList';
+import { sheetClassFeatures } from '../../utils/classFeatureLevels';
 
 interface FeaturesAndTraitsBoxProps {
   character: Character;
+  onFeatureClick?: (feature: string) => void;
+  onUpdateCharacter?: (character: Character) => void;
 }
 
 /**
@@ -16,7 +21,11 @@ interface FeaturesAndTraitsBoxProps {
  * - Subclass features (with level badges)
  * - Selected feats
  */
-export const FeaturesAndTraitsBox: React.FC<FeaturesAndTraitsBoxProps> = ({ character }) => {
+export const FeaturesAndTraitsBox: React.FC<FeaturesAndTraitsBoxProps> = ({
+  character,
+  onFeatureClick,
+  onUpdateCharacter,
+}) => {
   const [featModalState, setFeatModalState] = useState<{ isOpen: boolean; featSlug: string | null }>({
     isOpen: false,
     featSlug: null
@@ -29,89 +38,52 @@ export const FeaturesAndTraitsBox: React.FC<FeaturesAndTraitsBoxProps> = ({ char
   const closeFeatModal = () => {
     setFeatModalState({ isOpen: false, featSlug: null });
   };
+  const { classRows, otherRows } = sheetClassFeatures(character);
 
   return (
     <div className="border-2 border-[#1e140a] bg-[#fcf6e3] rounded-sm shadow-md p-3">
-      <div className="text-xs font-cinzel font-bold text-[#3d2817] uppercase tracking-wide mb-2 pb-1 border-b border-[#1e140a]/20">
+      <div className="text-xs font-cinzel font-bold text-[#3d2817] uppercase tracking-wide mb-2">
         Features & Traits
       </div>
 
       {/* Scrollable content area */}
       <div className="overflow-y-auto min-h-[400px] max-h-[600px] space-y-3 features-scroll pr-1">
-        {/* Class Features (SRD) */}
-        {character.srdFeatures?.classFeatures && character.srdFeatures.classFeatures.length > 0 && (
+        {/* Class Features */}
+        {classRows.length > 0 && (
           <div>
             <div className="text-xs font-cinzel font-semibold text-[#8b4513] uppercase mb-1.5">
               Class Features
             </div>
-            <div className="space-y-1.5">
-              {character.srdFeatures.classFeatures
-                .reduce((unique, feature) => {
-                  const existing = unique.find(f => f.name === feature.name);
-                  if (!existing || feature.level > existing.level) {
-                    return existing
-                      ? unique.map(f => f.name === feature.name ? feature : f)
-                      : [...unique, feature];
-                  }
-                  return unique;
-                }, [] as typeof character.srdFeatures.classFeatures)
-                .map((feature, index) => (
-                  <div
-                    key={`class-${index}`}
-                    className="flex items-start gap-1.5"
-                  >
-                    <span className="text-[9px] font-cinzel font-bold bg-[#8b4513] text-[#fcf6e3] px-1 py-0.5 rounded-sm flex-shrink-0 mt-0.5">
-                      L{feature.level}
-                    </span>
-                    <span className="text-xs homemade-apple-regular text-[#3d2817] leading-tight">
-                      {feature.name}
-                    </span>
-                  </div>
-                ))}
-            </div>
+            <ClassFeatureList
+              rows={classRows}
+              onFeatureClick={onFeatureClick}
+              variant="paper"
+            />
           </div>
         )}
 
-        {/* Subclass Features (SRD) */}
-        {character.srdFeatures?.subclassFeatures && character.srdFeatures.subclassFeatures.length > 0 && (
+        {/* Subclass Features */}
+        {(character.subclass || character.classes?.some(entry => entry.subclass)) && (
           <div>
             <div className="text-xs font-cinzel font-semibold text-[#8b4513] uppercase mb-1.5">
               Subclass Features
             </div>
-            <div className="space-y-1.5">
-              {character.srdFeatures.subclassFeatures.map((feature, index) => (
-                <div
-                  key={`subclass-${index}`}
-                  className="flex items-start gap-1.5"
-                >
-                  <span className="text-[9px] font-cinzel font-bold bg-[#8b4513] text-[#fcf6e3] px-1 py-0.5 rounded-sm flex-shrink-0 mt-0.5">
-                    L{feature.level}
-                  </span>
-                  <span className="text-xs homemade-apple-regular text-[#3d2817] leading-tight">
-                    {feature.name}
-                  </span>
-                </div>
-              ))}
-            </div>
+            <SubclassFeatureList
+              character={character}
+              onFeatureClick={onFeatureClick}
+              onUpdateCharacter={onUpdateCharacter}
+              variant="paper"
+            />
           </div>
         )}
 
         {/* Legacy Class Features */}
-        {character.featuresAndTraits?.classFeatures && character.featuresAndTraits.classFeatures.length > 0 && (
+        {otherRows.length > 0 && (
           <div>
             <div className="text-xs font-cinzel font-semibold text-[#8b4513] uppercase mb-1.5">
               Other Features
             </div>
-            <div className="space-y-1">
-              {character.featuresAndTraits.classFeatures.map((feature, index) => (
-                <div
-                  key={`other-${index}`}
-                  className="text-xs homemade-apple-regular text-[#3d2817] leading-tight"
-                >
-                  • {feature}
-                </div>
-              ))}
-            </div>
+            <ClassFeatureList rows={otherRows} onFeatureClick={onFeatureClick} variant="paper" />
           </div>
         )}
 
@@ -136,8 +108,10 @@ export const FeaturesAndTraitsBox: React.FC<FeaturesAndTraitsBoxProps> = ({ char
         )}
 
         {/* Empty state */}
-        {!character.srdFeatures?.classFeatures?.length &&
-         !character.srdFeatures?.subclassFeatures?.length &&
+        {classRows.length === 0 &&
+         otherRows.length === 0 &&
+         !character.subclass &&
+         !character.classes?.some(entry => entry.subclass) &&
          !character.featuresAndTraits?.classFeatures?.length &&
          !character.selectedFeats?.length && (
           <div className="text-xs homemade-apple-regular text-[#3d2817]/50 italic text-center py-8">

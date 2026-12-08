@@ -1,16 +1,14 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import {
-  generateQuickStartEquipment,
   rollStartingWealth,
   getAverageStartingWealth,
   calculatePurchaseCost,
   canAffordPurchase
 } from '../services/equipmentService';
-import { loadQuickStartEquipment, loadStartingWealthRules } from '../services/dataService';
+import { loadStartingWealthRules } from '../services/dataService';
 
 // Mock the data service
 vi.mock('../services/dataService', () => ({
-  loadQuickStartEquipment: vi.fn(),
   loadStartingWealthRules: vi.fn(),
   loadNewPlayerShop: vi.fn(() => [
     { id: 'longsword', name: 'Longsword', cost_gp: 15, category: 'Weapon' as const },
@@ -22,79 +20,6 @@ vi.mock('../services/dataService', () => ({
 describe('Equipment Service', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-  });
-
-  describe('generateQuickStartEquipment', () => {
-    it('should generate equipment for valid class and background', () => {
-      const mockPresets = {
-        classes: {
-          fighter: {
-            label: 'Fighter Loadout',
-            items: [
-              { equipmentSlug: 'longsword', quantity: 1, equipped: true, slot: 'main_hand' as const }
-            ]
-          }
-        },
-        backgrounds: {
-          soldier: {
-            label: 'Soldier Kit',
-            items: [
-              { equipmentSlug: 'shield', quantity: 1, equipped: true, slot: 'off_hand' as const }
-            ],
-            currency: { gp: 10, sp: 0, cp: 0 }
-          }
-        }
-      };
-
-      vi.mocked(loadQuickStartEquipment).mockReturnValue(mockPresets);
-
-      const result = generateQuickStartEquipment('fighter', 'soldier');
-
-      expect(result.items).toHaveLength(2);
-      expect(result.items[0].equipmentSlug).toBe('longsword');
-      expect(result.items[1].equipmentSlug).toBe('shield');
-      expect(result.currency.gp).toBe(10);
-    });
-
-    it('should handle missing presets gracefully', () => {
-      const mockPresets = { classes: {}, backgrounds: {} };
-      vi.mocked(loadQuickStartEquipment).mockReturnValue(mockPresets);
-
-      const result = generateQuickStartEquipment('unknown', 'unknown');
-
-      expect(result.items).toEqual([]);
-      expect(result.currency).toEqual({ gp: 0, sp: 0, cp: 0 });
-    });
-
-    it('should merge duplicate items by increasing quantity', () => {
-      const mockPresets = {
-        classes: {
-          cleric: {
-            label: 'Cleric Loadout',
-            items: [
-              { equipmentSlug: 'holy-symbol', quantity: 1, equipped: false }
-            ]
-          }
-        },
-        backgrounds: {
-          acolyte: {
-            label: 'Acolyte Kit',
-            items: [
-              { equipmentSlug: 'holy-symbol', quantity: 1, equipped: false }
-            ],
-            currency: { gp: 15, sp: 0, cp: 0 }
-          }
-        }
-      };
-
-      vi.mocked(loadQuickStartEquipment).mockReturnValue(mockPresets);
-
-      const result = generateQuickStartEquipment('cleric', 'acolyte');
-
-      expect(result.items).toHaveLength(1);
-      expect(result.items[0].equipmentSlug).toBe('holy-symbol');
-      expect(result.items[0].quantity).toBe(2);
-    });
   });
 
   describe('rollStartingWealth', () => {

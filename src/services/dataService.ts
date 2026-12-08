@@ -18,10 +18,9 @@ import alignmentsData from '../data/alignments.json';
 import backgroundsData from '../data/backgrounds.json';
 import equipmentPackagesData from '../data/equipmentPackages.json';
 import speciesData from '../data/species.json';
-import { quickStartEquipmentPresets } from '../data/quickStartEquipment';
 import startingWealthData from '../data/startingWealth.json';
 import newPlayerShopData from '../data/newPlayerShop.json';
-import { ClassWealthRule, ShopItem, QuickStartPresets } from '../types/equipment';
+import { ClassWealthRule, ShopItem } from '../types/equipment';
 import fightingStylesData from '../data/fightingStyles.json';
 import speciesCategoriesData from '../data/speciesCategories.json';
 import classCategoriesData from '../data/classCategories.json';
@@ -36,7 +35,7 @@ import backgroundDefaultsData from '../data/backgroundDefaults.json';
 import combatActionsData from '../data/combatActions.json';
 import { generateName } from '../utils/nameGenerator';
 import { log } from '../utils/logger';
-import { AbilityName, Species, Class, Equipment, Feature, Subclass, Feat, SpeciesCategory, ClassCategory, EquipmentPackage, EquipmentChoice, EquipmentItem, EquippedItem, SpellcastingType, SkillName, Monster, MonsterType, Edition, Background } from '../types/dnd';
+import { AbilityName, Species, Class, Equipment, Feature, Subclass, Feat, SpeciesCategory, ClassCategory, EquipmentPackage, EquipmentChoice, EquipmentItem, SpellcastingType, SkillName, Monster, MonsterType, Edition, Background } from '../types/dnd';
 import { Level1Feature } from '../types/widgets';
 import { getSelectableLanguages } from '../data/languages';
 
@@ -491,7 +490,7 @@ export function transformClass(srdClass: SRDClass, year: number = 2014): Class {
       case 'warlock':
         cantripsKnown = 2;
         spellsKnownOrPrepared = 2;
-        type = 'known';
+        type = edition === '2024' ? 'prepared' : 'known';
         break;
       case 'cleric':
         cantripsKnown = 3;
@@ -511,7 +510,7 @@ export function transformClass(srdClass: SRDClass, year: number = 2014): Class {
       case 'ranger':
         cantripsKnown = 0;
         spellsKnownOrPrepared = 0;
-        type = 'known';
+        type = edition === '2024' ? 'prepared' : 'known';
         break;
       case 'artificer':
         cantripsKnown = 0;
@@ -770,6 +769,27 @@ export const dedupeSpellsByName = (spells: AppSpell[]): AppSpell[] => {
 const PRIMARY_SPELLS: AppSpell[] = dedupeSpellsByName(SPELL_DATABASE);
 export const loadPrimarySpells = (): AppSpell[] => PRIMARY_SPELLS;
 
+const SPELLS_BY_SLUG = new Map(SPELL_DATABASE.map(spell => [spell.slug, spell]));
+
+export const findSpellBySlug = (slug: string): AppSpell | undefined => SPELLS_BY_SLUG.get(slug);
+
+/** The slug this edition uses for the same spell, when that printing exists. */
+export const editionSpellSlug = (slug: string, edition?: Edition): string => {
+  const spell = findSpellBySlug(slug);
+  if (!spell || !edition || spell.source === edition) return slug;
+  const match = SPELL_DATABASE.find(other =>
+    other.name === spell.name && other.level === spell.level && other.source === edition
+  );
+  return match?.slug ?? slug;
+};
+
+/** A stored slug is this spell when the ids match or it is the other edition of the same spell. */
+export const spellMatchesSlug = (spell: AppSpell, slug: string): boolean => {
+  if (spell.slug === slug) return true;
+  const stored = findSpellBySlug(slug);
+  return !!stored && stored.name === spell.name && stored.level === spell.level;
+};
+
 /**
  * Spells for a class. With `edition`, returns only that edition's versions.
  * Without it, returns one version per spell name (2024 preferred) so pickers
@@ -780,15 +800,23 @@ export const getSpellsForClass = (classSlug: string, edition?: Edition, backgrou
   const baseClass = classSlug.split('-')[0];
   const pool = edition ? SPELL_DATABASE.filter(spell => spell.source === edition) : loadPrimarySpells();
   const subclass = getSubclass(subclassSlug);
-  const extra = new Set([
+  const listed = [
     ...(getBackground(backgroundSlug)?.expandedSpells ?? []),
     ...(subclass?.expandedSpells ?? []),
     ...(subclass?.grantedSpells ?? []).flatMap(grant => grant.slugs),
-  ]);
+  ];
+  const extra = new Set(listed.map(slug => (edition ? editionSpellSlug(slug, edition) : slug)));
   const extras = extra.size
-    ? SPELL_DATABASE.filter(spell => extra.has(spell.slug) && !pool.some(existing => existing.slug === spell.slug))
+    ? SPELL_DATABASE.filter(spell =>
+        extra.has(spell.slug) &&
+        (!edition || spell.source === edition) &&
+        !pool.some(existing => existing.slug === spell.slug)
+      )
     : [];
-  return [...pool, ...extras].filter(spell => spell.classes.includes(baseClass) || extra.has(spell.slug));
+  return [...pool, ...extras].filter(spell =>
+    (spell.classes.includes(baseClass) || extra.has(spell.slug)) &&
+    (!edition || spell.source === edition)
+  );
 };
 
 export const getCantripsByClass = (classSlug: string, edition?: Edition, backgroundSlug?: string, subclassSlug?: string): AppSpell[] => {
@@ -1031,7 +1059,7 @@ export const COMBAT_ACTIONS = loadCombatActions();
 export { srdSpellsMerged, srdRaces2014, srdClasses2014, srdEquipment, srdFeatures2014, srdSubclasses2014 };
 
 
-import { SPELL_SLOTS_BY_CLASS } from '../data/spellSlots';
+import { SPELL_SLOTS_BY_CLASS, slotsForClass } from '../data/spellSlots';
 import cantripsData from '../data/cantrips.json';
 import spellsKnownData from '../data/spellsKnown.json';
 
@@ -1228,7 +1256,7 @@ export const FIGHTING_STYLES: FightingStyle[] = fightingStylesData.map(style => 
   slug: style.name.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '')
 } as FightingStyle));
 
-export { SPELL_SLOTS_BY_CLASS, cantripsData as CANTRIPS_KNOWN_BY_CLASS };
+export { SPELL_SLOTS_BY_CLASS, slotsForClass, cantripsData as CANTRIPS_KNOWN_BY_CLASS };
 
 // New JSON data exports
 export const SPELLCASTING_TYPE_MAP = spellcastingTypesData.SPELLCASTING_TYPE_MAP;
@@ -1387,18 +1415,18 @@ interface CantripsData {
 /**
  * Randomize spell selection for spellcasters
  */
-export const randomizeSpells = (classSlug: string, level: number = 1): { selectedCantrips: string[]; selectedSpells: string[] } => {
-  const classData = loadClasses().find(c => c.slug === classSlug);
+export const randomizeSpells = (classSlug: string, level: number = 1, edition?: Edition): { selectedCantrips: string[]; selectedSpells: string[] } => {
+  const classData = loadClasses(edition).find(c => c.slug === classSlug);
   if (!classData?.spellcasting) {
     return { selectedCantrips: [], selectedSpells: [] };
   }
 
-  const cantrips = getCantripsByClass(classSlug);
-  const spells = getLeveledSpellsByClass(classSlug, level);
+  const cantrips = getCantripsByClass(classSlug, edition);
+  const spells = getLeveledSpellsByClass(classSlug, level, edition);
 
   // Get cantrip limit for this class and level
   const cantripLimit = (cantripsData as CantripsData)[classSlug]?.[level] || 0;
-  const spellLimit = SPELL_SLOTS_BY_CLASS[classSlug]?.[level]?.[0] || 0; // Level 1 spells
+  const spellLimit = slotsForClass(classSlug, level, edition ?? '2014')?.[0] || 0; // Level 1 spells
 
   const selectedCantrips = cantrips.length > 0 && cantripLimit > 0
     ? [...cantrips].sort(() => Math.random() - 0.5).slice(0, cantripLimit).map(s => s.slug)
@@ -1465,95 +1493,6 @@ export const randomizeFeats = (): string[] => {
   // For now, just return empty array as feats are optional
   // Could be enhanced to select appropriate feats based on character
   return [];
-};
-
-/**
- * Randomize equipment choices
- */
-export const randomizeEquipmentChoices = (classSlug: string): EquipmentChoice[] => {
-  const classData = loadClasses().find(c => c.slug === classSlug);
-  if (!classData?.equipment_choices) {
-    return [];
-  }
-
-  // For each equipment choice, randomly select one option
-  return classData.equipment_choices.map(choice => ({
-    ...choice,
-    selected: Math.floor(Math.random() * choice.options.length)
-  }));
-};
-
-/**
- * Randomize starting equipment with background/class-aware logic.
- */
-export const randomizeStartingEquipment = (
-  classSlug: string,
-  backgroundSlug: string,
-  edition: Edition
-): {
-  equipmentChoices: EquipmentChoice[];
-  startingInventory: EquippedItem[];
-  equipmentChoice?: 'background' | 'gold';
-  equipmentGold?: number;
-} => {
-  const equipmentChoices = randomizeEquipmentChoices(classSlug);
-  const background = getBackground(backgroundSlug);
-  const backgroundName = background?.name || backgroundSlug;
-  const equipmentData = loadEquipment();
-
-  const findEquipmentSlug = (itemName: string): string => {
-    const normalized = itemName.trim().toLowerCase();
-    const equipmentMatch = equipmentData.find(eq => eq.name.toLowerCase() === normalized);
-    if (equipmentMatch) return equipmentMatch.slug;
-
-    const packageMatch = EQUIPMENT_PACKAGES.flatMap(pkg => pkg.items)
-      .find(item => item.name.toLowerCase() === normalized);
-    if (packageMatch?.slug) return packageMatch.slug;
-
-    return `custom-${normalized.replace(/[^a-z0-9]+/g, '-')}`;
-  };
-
-  const quickStartPresets = loadQuickStartEquipment();
-  const baseClassSlug = classSlug.split('-')[0];
-  const classPreset = quickStartPresets.classes[baseClassSlug] || quickStartPresets.classes[classSlug];
-  const normalizedBgName = backgroundName.toLowerCase().replace(/\s+/g, '_').replace(/['"]/g, '');
-  const backgroundPreset = quickStartPresets.backgrounds[normalizedBgName];
-
-  const mergedQuickStartItems = [
-    ...(classPreset?.items || []),
-    ...(backgroundPreset?.items || [])
-  ];
-
-  const mergedInventory: EquippedItem[] = mergedQuickStartItems.reduce<EquippedItem[]>((acc, item) => {
-    const existing = acc.find(i => i.equipmentSlug === item.equipmentSlug && !!i.equipped === !!item.equipped);
-    if (existing) {
-      existing.quantity += item.quantity;
-    } else {
-      acc.push({
-        equipmentSlug: item.equipmentSlug,
-        quantity: item.quantity,
-        equipped: item.equipped || false
-      });
-    }
-    return acc;
-  }, []);
-
-  let startingInventory: EquippedItem[] = mergedInventory;
-  let equipmentChoice: 'background' | 'gold' | undefined;
-  let equipmentGold: number | undefined;
-
-  if (edition === '2024' && background?.equipment?.length) {
-    equipmentChoice = 'background';
-    startingInventory = background.equipment.map(itemName => ({
-      equipmentSlug: findEquipmentSlug(itemName),
-      quantity: 1,
-      equipped: false
-    }));
-  } else if (edition === '2024') {
-    equipmentChoice = 'background';
-  }
-
-  return { equipmentChoices, startingInventory, equipmentChoice, equipmentGold };
 };
 
 /**
@@ -1963,10 +1902,6 @@ export const loadMonsters = (): Monster[] => {
 };
 
 // Equipment System Functions
-export function loadQuickStartEquipment(): QuickStartPresets {
-  return quickStartEquipmentPresets;
-}
-
 export function loadStartingWealthRules(): ClassWealthRule[] {
   return (startingWealthData as { starting_wealth: ClassWealthRule[] }).starting_wealth;
 }

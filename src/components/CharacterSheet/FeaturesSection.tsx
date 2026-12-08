@@ -2,37 +2,36 @@ import React, { useState } from 'react';
 import { Character } from '../../types/dnd';
 import { getFeatBySlug } from '../../services/dataService';
 import { FeatModal } from '../FeatModal';
-import { getOptionalFeature, resolveOptionalFeatureSlug } from '../../utils/optionalFeatures';
 import { asList } from '../../utils/normalizeCharacter';
+import { ArtificerPanel } from './ArtificerPanel';
+import { SubclassFeatureList } from './SubclassFeatureList';
+import { ClassFeatureList } from './ClassFeatureList';
+import { optionalFeatureRows, sheetClassFeatures } from '../../utils/classFeatureLevels';
+
+/** Two columns that stack on their own, so a tall box does not push the other column down. */
+export const FeatureColumns: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const items = React.Children.toArray(children);
+  const columns = [items.filter((_, index) => index % 2 === 0), items.filter((_, index) => index % 2 === 1)];
+  return (
+    <div className="flex items-start gap-4">
+      {columns.map((column, index) => (
+        <div key={index} className="flex min-w-0 flex-1 flex-col gap-4">
+          {column}
+        </div>
+      ))}
+    </div>
+  );
+};
 
 const OptionalFeatureList: React.FC<{ character: Character; onFeatureClick: (feature: string) => void }> = ({ character, onFeatureClick }) => {
-  const slugs = [...new Set([
-    ...asList<string>(character.optionalFeatures),
-    ...(character.fightingStyle ? [character.fightingStyle] : []),
-    ...asList<string>(character.eldritchInvocations),
-  ])];
-  if (slugs.length === 0) return null;
+  const rows = optionalFeatureRows(character);
+  if (rows.length === 0) return null;
   return (
     <div className="p-4 bg-theme-secondary rounded-xl shadow-lg border-l-4 border-orange-500">
       <h3 className="text-lg font-bold text-accent-yellow-light mb-2">Class Options</h3>
-      <ul className="list-disc list-inside space-y-1 text-sm text-theme-tertiary">
-        {slugs.map(slug => {
-          const resolved = resolveOptionalFeatureSlug(slug, character.edition);
-          const feature = getOptionalFeature(resolved, character.edition);
-          const label = feature?.name ?? slug;
-          return (
-            <li key={slug}>
-              <button
-                type="button"
-                onClick={() => onFeatureClick(label)}
-                className="text-left hover:text-accent-yellow-light transition-colors cursor-pointer"
-              >
-                {label}
-              </button>
-            </li>
-          );
-        })}
-      </ul>
+      <div className="space-y-2 text-sm text-theme-tertiary">
+        <ClassFeatureList rows={rows} onFeatureClick={onFeatureClick} />
+      </div>
     </div>
   );
 };
@@ -72,23 +71,27 @@ const FeatList: React.FC<{ character: Character }> = ({ character }) => {
 interface FeaturesSectionProps {
   character: Character;
   onFeatureClick: (feature: string) => void;
+  onUpdateCharacter?: (character: Character) => void;
   layoutMode?: string;
 }
 
 export const FeaturesSection: React.FC<FeaturesSectionProps> = ({
   character,
   onFeatureClick,
+  onUpdateCharacter,
   layoutMode = 'modern',
 }) => {
   const handwritingClass = layoutMode === 'paper-sheet' ? 'font-handwriting' : '';
   const speciesTraits = asList<string>(character.featuresAndTraits?.speciesTraits);
+  const { classRows, otherRows } = sheetClassFeatures(character);
 
-  // Classic layout: All panes vertically stacked
+  // Classic layout: feature boxes in two columns
   if (layoutMode === 'classic-dnd') {
     return (
       <div className="space-y-4">
-        <h2 className="text-xl font-bold text-red-500 border-b border-red-800 pb-1">Features & Traits</h2>
-        <div className="space-y-4">
+        <h2 className="text-xl font-bold text-red-500">Features & Traits</h2>
+        <FeatureColumns>
+          <ArtificerPanel character={character} onUpdateCharacter={onUpdateCharacter} />
           {/* Personality section */}
           <div className="p-4 bg-theme-secondary rounded-xl shadow-lg border-l-4 border-blue-500">
             <h3 className="text-lg font-bold text-accent-blue-light mb-2">Personality, Ideals, Bonds & Flaws</h3>
@@ -154,102 +157,62 @@ export const FeaturesSection: React.FC<FeaturesSectionProps> = ({
           )}
 
           {/* Class Features */}
-          {character.srdFeatures?.classFeatures && character.srdFeatures.classFeatures.length > 0 && (
+          {classRows.length > 0 && (
             <div className="p-4 bg-theme-secondary rounded-xl shadow-lg border-l-4 border-orange-500">
               <h3 className="text-lg font-bold text-orange-400 mb-2">Class Features</h3>
-              <div className="space-y-2 text-sm text-theme-tertiary max-h-60 overflow-y-auto">
-                {character.srdFeatures.classFeatures
-                  .reduce((unique, feature) => {
-                    const existing = unique.find(f => f.name === feature.name);
-                    if (!existing || feature.level > existing.level) {
-                      return existing
-                        ? unique.map(f => f.name === feature.name ? feature : f)
-                        : [...unique, feature];
-                    }
-                    return unique;
-                  }, [] as typeof character.srdFeatures.classFeatures)
-                  .map((feature, index) => (
-                    <div key={`cf-${index}`} className="flex items-start gap-2">
-                      <span className="text-xs bg-orange-700 text-theme-primary px-1.5 py-0.5 rounded font-mono">
-                        L{feature.level}
-                      </span>
-                      <button
-                        onClick={() => onFeatureClick(feature.name)}
-                        className="text-left hover:text-accent-yellow-light transition-colors cursor-pointer flex-1"
-                      >
-                        {feature.name}
-                      </button>
-                    </div>
-                  ))}
+              <div className="space-y-2 text-sm text-theme-tertiary max-h-96 overflow-y-auto">
+                <ClassFeatureList rows={classRows} onFeatureClick={onFeatureClick} />
               </div>
             </div>
           )}
 
           {/* Subclass Features */}
-          {character.srdFeatures?.subclassFeatures && character.srdFeatures.subclassFeatures.length > 0 && (
+          {(character.subclass || character.classes?.some(entry => entry.subclass)) && (
             <div className="p-4 bg-theme-secondary rounded-xl shadow-lg border-l-4 border-accent-purple">
               <h3 className="text-lg font-bold text-accent-purple-light mb-2">Subclass Features</h3>
-              <div className="space-y-2 text-sm text-theme-tertiary max-h-60 overflow-y-auto">
-                {character.srdFeatures.subclassFeatures.map((feature, index) => (
-                  <div key={`scf-${index}`} className="flex items-start gap-2">
-                    <span className="text-xs bg-purple-700 text-theme-primary px-1.5 py-0.5 rounded font-mono">
-                      L{feature.level}
-                    </span>
-                    <button
-                      onClick={() => onFeatureClick(feature.name)}
-                      className="text-left hover:text-accent-yellow-light transition-colors cursor-pointer flex-1"
-                    >
-                      {feature.name}
-                    </button>
-                  </div>
-                ))}
+              <div className="space-y-2 text-sm text-theme-tertiary max-h-96 overflow-y-auto">
+                <SubclassFeatureList
+                  character={character}
+                  onFeatureClick={onFeatureClick}
+                  onUpdateCharacter={onUpdateCharacter}
+                />
               </div>
             </div>
           )}
 
           {/* Legacy Class Features */}
-          {character.featuresAndTraits.classFeatures && character.featuresAndTraits.classFeatures.length > 0 && (
+          {otherRows.length > 0 && (
             <div className="p-4 bg-theme-secondary rounded-xl shadow-lg border-l-4 border-yellow-500">
               <h3 className="text-lg font-bold text-accent-yellow-light mb-2">Other Class Features</h3>
-              <ul className="list-disc list-inside space-y-1 text-sm text-theme-tertiary">
-                {character.featuresAndTraits.classFeatures.map((feature, index) => (
-                  <li key={`lcf-${index}`}>
-                    <button onClick={() => onFeatureClick(feature)} className="text-left hover:text-accent-yellow-light transition-colors cursor-pointer">
-                      {feature}
-                    </button>
-                  </li>
-                ))}
-              </ul>
+              <div className="space-y-2 text-sm text-theme-tertiary">
+                <ClassFeatureList rows={otherRows} onFeatureClick={onFeatureClick} />
+              </div>
             </div>
           )}
 
           <FeatList character={character} />
           <OptionalFeatureList character={character} onFeatureClick={onFeatureClick} />
-        </div>
+        </FeatureColumns>
       </div>
     );
   }
 
-  // Modern layout: Personality separate, others in 4-column grid
+  // Modern layout: feature boxes in two columns
   return (
     <div className="space-y-4">
-      <h2 className="text-xl font-bold text-red-500 border-b border-red-800 pb-1">Features & Traits</h2>
+      <h2 className="text-xl font-bold text-red-500">Features & Traits</h2>
+      <FeatureColumns>
+      <ArtificerPanel character={character} onUpdateCharacter={onUpdateCharacter} />
 
-      {/* Personality section - full width row */}
-      <div className="grid grid-cols-1 gap-2">
-        <div className="p-4 bg-theme-secondary rounded-xl shadow-lg border-l-4 border-blue-500">
-          <h3 className="text-lg font-bold text-accent-blue-light mb-2">Personality, Ideals, Bonds & Flaws</h3>
-          <ul className="list-disc list-inside space-y-1 text-sm text-theme-tertiary">
-            <li><span className="font-semibold text-theme-primary">Personality:</span> <span className={handwritingClass}>{character.featuresAndTraits?.personality}</span></li>
-            <li><span className="font-semibold text-theme-primary">Ideals:</span> <span className={handwritingClass}>{character.featuresAndTraits?.ideals}</span></li>
-            <li><span className="font-semibold text-theme-primary">Bonds:</span> <span className={handwritingClass}>{character.featuresAndTraits?.bonds}</span></li>
-            <li><span className="font-semibold text-theme-primary">Flaws:</span> <span className={handwritingClass}>{character.featuresAndTraits?.flaws}</span></li>
-          </ul>
-        </div>
+      <div className="p-4 bg-theme-secondary rounded-xl shadow-lg border-l-4 border-blue-500">
+        <h3 className="text-lg font-bold text-accent-blue-light mb-2">Personality, Ideals, Bonds & Flaws</h3>
+        <ul className="list-disc list-inside space-y-1 text-sm text-theme-tertiary">
+          <li><span className="font-semibold text-theme-primary">Personality:</span> <span className={handwritingClass}>{character.featuresAndTraits?.personality}</span></li>
+          <li><span className="font-semibold text-theme-primary">Ideals:</span> <span className={handwritingClass}>{character.featuresAndTraits?.ideals}</span></li>
+          <li><span className="font-semibold text-theme-primary">Bonds:</span> <span className={handwritingClass}>{character.featuresAndTraits?.bonds}</span></li>
+          <li><span className="font-semibold text-theme-primary">Flaws:</span> <span className={handwritingClass}>{character.featuresAndTraits?.flaws}</span></li>
+        </ul>
       </div>
-
-      {/* Other features - 4-column row */}
-      <div className="grid grid-cols-4 gap-2">
         <div className="p-4 bg-theme-secondary rounded-xl shadow-lg border-l-4 border-green-500">
           <h3 className="text-lg font-bold text-accent-green-light mb-2">Species Traits</h3>
           <div className="flex flex-wrap gap-2">
@@ -265,82 +228,38 @@ export const FeaturesSection: React.FC<FeaturesSectionProps> = ({
           </div>
         </div>
         {/* Class Features */}
-        {character.srdFeatures?.classFeatures && character.srdFeatures.classFeatures.length > 0 ? (
-          <div className="p-4 bg-theme-secondary rounded-xl shadow-lg border-l-4 border-orange-500">
-            <h3 className="text-lg font-bold text-orange-400 mb-2">Class Features</h3>
-            <div className="space-y-2 text-sm text-theme-tertiary max-h-60 overflow-y-auto">
-              {/* Deduplicate features by name, keeping the highest level version */}
-              {character.srdFeatures.classFeatures
-                .reduce((unique, feature) => {
-                  const existing = unique.find(f => f.name === feature.name);
-                  if (!existing || feature.level > existing.level) {
-                    return existing
-                      ? unique.map(f => f.name === feature.name ? feature : f)
-                      : [...unique, feature];
-                  }
-                  return unique;
-                }, [] as typeof character.srdFeatures.classFeatures)
-                .map((feature, index) => (
-                  <div key={`cf-${index}`} className="flex items-start gap-2">
-                    <span className="text-xs bg-orange-700 text-theme-primary px-1.5 py-0.5 rounded font-mono">
-                      L{feature.level}
-                    </span>
-                    <button
-                      onClick={() => onFeatureClick(feature.name)}
-                      className="text-left hover:text-accent-yellow-light transition-colors cursor-pointer flex-1"
-                    >
-                      {feature.name}
-                    </button>
-                  </div>
-                ))}
-            </div>
+        <div className="p-4 bg-theme-secondary rounded-xl shadow-lg border-l-4 border-orange-500">
+          <h3 className="text-lg font-bold text-orange-400 mb-2">Class Features</h3>
+          <div className="space-y-2 text-sm text-theme-tertiary max-h-96 overflow-y-auto">
+            {classRows.length > 0 ? (
+              <ClassFeatureList rows={classRows} onFeatureClick={onFeatureClick} />
+            ) : (
+              <p className="text-sm text-theme-disabled italic">No class features available</p>
+            )}
           </div>
-        ) : (
-          <div className="p-4 bg-theme-secondary rounded-xl shadow-lg border-l-4 border-orange-500">
-            <h3 className="text-lg font-bold text-orange-400 mb-2">Class Features</h3>
-            <p className="text-sm text-theme-disabled italic">No class features available</p>
-          </div>
-        )}
+        </div>
 
         {/* Subclass Features */}
-        {character.srdFeatures?.subclassFeatures && character.srdFeatures.subclassFeatures.length > 0 ? (
-          <div className="p-4 bg-theme-secondary rounded-xl shadow-lg border-l-4 border-accent-purple">
-            <h3 className="text-lg font-bold text-accent-purple-light mb-2">Subclass Features</h3>
-            <div className="space-y-2 text-sm text-theme-tertiary max-h-60 overflow-y-auto">
-              {character.srdFeatures.subclassFeatures.map((feature, index) => (
-                <div key={`scf-${index}`} className="flex items-start gap-2">
-                  <span className="text-xs bg-purple-700 text-theme-primary px-1.5 py-0.5 rounded font-mono">
-                    L{feature.level}
-                  </span>
-                  <button
-                    onClick={() => onFeatureClick(feature.name)}
-                    className="text-left hover:text-accent-yellow-light transition-colors cursor-pointer flex-1"
-                  >
-                    {feature.name}
-                  </button>
-                </div>
-              ))}
-            </div>
+        <div className="p-4 bg-theme-secondary rounded-xl shadow-lg border-l-4 border-accent-purple">
+          <h3 className="text-lg font-bold text-accent-purple-light mb-2">Subclass Features</h3>
+          <div className="space-y-2 text-sm text-theme-tertiary max-h-96 overflow-y-auto">
+            <SubclassFeatureList
+              character={character}
+              onFeatureClick={onFeatureClick}
+              onUpdateCharacter={onUpdateCharacter}
+            />
+            {!character.subclass && !character.classes?.some(entry => entry.subclass) && (
+              <p className="text-sm text-theme-disabled italic">No subclass selected</p>
+            )}
           </div>
-        ) : (
-          <div className="p-4 bg-theme-secondary rounded-xl shadow-lg border-l-4 border-accent-purple">
-            <h3 className="text-lg font-bold text-accent-purple-light mb-2">Subclass Features</h3>
-            <p className="text-sm text-theme-disabled italic">No subclass selected</p>
-          </div>
-        )}
+        </div>
 
-        {character.featuresAndTraits.classFeatures && character.featuresAndTraits.classFeatures.length > 0 && (
+        {otherRows.length > 0 && (
           <div className="p-4 bg-theme-secondary rounded-xl shadow-lg border-l-4 border-yellow-500">
             <h3 className="text-lg font-bold text-accent-yellow-light mb-2">Other Class Features</h3>
-            <ul className="list-disc list-inside space-y-1 text-sm text-theme-tertiary">
-              {character.featuresAndTraits.classFeatures.map((feature, index) => (
-                <li key={`lcf-${index}`}>
-                  <button onClick={() => onFeatureClick(feature)} className="text-left hover:text-accent-yellow-light transition-colors cursor-pointer">
-                    {feature}
-                  </button>
-                </li>
-              ))}
-            </ul>
+            <div className="space-y-2 text-sm text-theme-tertiary">
+              <ClassFeatureList rows={otherRows} onFeatureClick={onFeatureClick} />
+            </div>
           </div>
         )}
         <FeatList character={character} />
@@ -350,8 +269,8 @@ export const FeaturesSection: React.FC<FeaturesSectionProps> = ({
             <p className="text-sm text-theme-disabled italic">No additional features</p>
           </div>
         )}
-      </div>
-      <OptionalFeatureList character={character} onFeatureClick={onFeatureClick} />
+        <OptionalFeatureList character={character} onFeatureClick={onFeatureClick} />
+      </FeatureColumns>
     </div>
   );
 };

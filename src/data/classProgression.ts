@@ -21,8 +21,10 @@ export type FeatureChoiceType =
   | 'favored-enemy'    // Ranger favored enemy choice
   | 'natural-explorer' // Ranger natural explorer choice
   | 'skill-expertise'  // Wizard Scholar skill expertise
+  | 'weapon-mastery'   // 2024 mastered weapons
   | 'spell-mastery'    // Wizard Spell Mastery choices
-  | 'signature-spells'; // Wizard Signature Spells choices
+  | 'signature-spells' // Wizard Signature Spells choices
+  | 'mystic-arcanum';  // Warlock Mystic Arcanum spell
 
 /**
  * Represents a choice the player must make at a specific level
@@ -53,6 +55,30 @@ export interface ResourceTracker {
 /**
  * A feature gained at a specific class level
  */
+const SHEET_CHOICE_TYPES = new Set<FeatureChoiceType>([
+  'weapon-mastery',
+  'skill-expertise',
+  'spell-mastery',
+  'signature-spells',
+  'mystic-arcanum',
+]);
+
+export function showsOnFeatureSheet(feature: ClassLevelFeature): boolean {
+  if (feature.automatic) return true;
+  return (feature.choices ?? []).some(choice => SHEET_CHOICE_TYPES.has(choice.type));
+}
+
+/** Feature names to show on the sheet, suffixing a later copy of the same name with its level. */
+export function recordedClassFeatureNames(features: ClassLevelFeature[], maxLevel: number): string[] {
+  const names: string[] = [];
+  features.forEach(feature => {
+    if (feature.level > maxLevel || !showsOnFeatureSheet(feature)) return;
+    const name = names.includes(feature.name) ? `${feature.name} (${feature.level})` : feature.name;
+    if (!names.includes(name)) names.push(name);
+  });
+  return names;
+}
+
 export interface ClassLevelFeature {
   level: number;                   // Level at which this feature is gained
   name: string;                    // Feature name (e.g., 'Extra Attack')
@@ -92,6 +118,7 @@ export interface LevelUpRecord {
   }[];
   featChosen?: string;             // Feat slug if feat was chosen instead of ASI
   subclassChosen?: string;         // Subclass slug if chosen at this level
+  subclassFeatureChoices?: Record<string, string>; // Options picked for subclass feature menus at this level
   spellsLearned?: string[];        // Spell slugs learned at this level
   fightingStyleChosen?: string;    // Fighting style slug if chosen
   optionalFeaturesChosen?: string[]; // Invocations, maneuvers, and other optional features picked
@@ -126,13 +153,16 @@ export interface LevelUpData {
 /**
  * Helper to check if a level grants an ASI/Feat choice
  */
-export function grantsASI(level: number, classSlug: string): boolean {
-  // Fighter gets ASI at non-standard levels in 2024
+export function grantsASI(level: number, classSlug: string, edition: '2014' | '2024' = '2024'): boolean {
+  // Fighter gets an extra increase at 6 and 14 in both editions.
   if (classSlug === 'fighter') {
     return [4, 6, 8, 12, 14, 16, 19].includes(level);
   }
 
-  // Standard ASI levels for most classes
+  if (edition === '2014' && classSlug === 'rogue') {
+    return [4, 8, 10, 12, 16, 19].includes(level);
+  }
+
   return [4, 8, 12, 16, 19].includes(level);
 }
 
@@ -140,10 +170,13 @@ export function grantsASI(level: number, classSlug: string): boolean {
  * Helper to get all ASI levels for a class
  */
 export function getASILevels(classSlug: string, edition: '2014' | '2024' = '2024'): number[] {
-  if (edition === '2024' && classSlug === 'fighter') {
+  if (classSlug === 'fighter') {
     return [4, 6, 8, 12, 14, 16, 19];
   }
 
-  // Standard ASI levels for most classes in both editions
+  if (edition === '2014' && classSlug === 'rogue') {
+    return [4, 8, 10, 12, 16, 19];
+  }
+
   return [4, 8, 12, 16, 19];
 }

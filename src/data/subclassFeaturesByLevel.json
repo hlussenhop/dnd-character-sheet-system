@@ -394,7 +394,7 @@
         {
           "level": 15,
           "name": "Improved Defender",
-          "description": "Your EFA and Steel Defender have become more powerful, granting these benefits.\n\nThe extra damage and healing of your Arcane Jolt both increase to 4d6.\n\nWhenever your Steel Defender uses its Deflect Attack, the attacker takes Force damage equal to 1d4 plus your Intelligence modifier."
+          "description": "Your Arcane Jolt and Steel Defender have become more powerful, granting these benefits.\n\nThe extra damage and healing of your Arcane Jolt both increase to 4d6.\n\nWhenever your Steel Defender uses its Deflect Attack, the attacker takes Force damage equal to 1d4 plus your Intelligence modifier."
         }
       ]
     },

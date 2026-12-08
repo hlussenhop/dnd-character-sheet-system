@@ -20,6 +20,8 @@ export { CoinManagement } from './CoinManagement';
 export { PaperCurrencyPanel } from './PaperCurrencyPanel';
 export { CollapsibleSection } from './CollapsibleSection';
 export { SpellcastingSection } from './SpellcastingSection';
+export { NotesSection } from './NotesSection';
+export { SheetSections } from './SheetSections';
 export { EquipmentSection } from './EquipmentSection';
 export { FeaturesSection } from './FeaturesSection';
 export { FeaturesAndTraitsBox } from './FeaturesAndTraitsBox';

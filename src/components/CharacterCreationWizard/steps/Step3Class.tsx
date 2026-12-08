@@ -11,6 +11,8 @@ import { AnySkillPickerModal } from '../AnySkillPickerModal';
 import ChooseSubclassModal from '../../ChooseSubclassModal';
 import { SmartNavigationButton } from '../components';
 import { useStepValidation } from '../hooks';
+import { ARTISAN_TOOL_NAMES, creationArtisanToolsMissing } from '../../../utils/artificer';
+import { subclassFeatureMenusUpToLevel } from '../../../utils/subclassCatalog';
 
 interface RandomizeButtonProps {
   onClick: () => void;
@@ -73,7 +75,8 @@ export const Step3Class: React.FC<StepProps> = ({ data, updateData, nextStep, pr
             updateData({
               classSlug: classAndSkills.classSlug,
               selectedSkills: classAndSkills.selectedSkills,
-              subclassSlug: classAndSkills.subclassSlug
+              subclassSlug: classAndSkills.subclassSlug,
+              subclassFeatureChoices: {},
             });
           }}
           title="Randomize class, skills, and subclass"
@@ -108,7 +111,7 @@ export const Step3Class: React.FC<StepProps> = ({ data, updateData, nextStep, pr
                 {category.classes.map(_class => (
                   <button
                     key={_class.slug}
-                     onClick={() => updateData({ classSlug: _class.slug, selectedSkills: [], subclassSlug: null })}
+                     onClick={() => updateData({ classSlug: _class.slug, selectedSkills: [], subclassSlug: null, subclassFeatureChoices: {} })}
                     className={`p-3 rounded-lg text-left border-2 transition-all ${
                       data.classSlug === _class.slug
                         ? 'bg-accent-red-darker border-red-500 shadow-md'
@@ -532,6 +535,67 @@ export const Step3Class: React.FC<StepProps> = ({ data, updateData, nextStep, pr
           );
         })()}
 
+        {data.classSlug === 'artificer' && (
+          <div className="bg-theme-tertiary/50 border border-theme-primary rounded-lg p-4 space-y-3">
+            <h4 className="text-lg font-bold text-accent-yellow-light">
+              Artisan's tools ({(data.artisanTools ?? []).length} chosen, {creationArtisanToolsMissing(data)} still needed)
+            </h4>
+            <p className="text-xs text-theme-muted">
+              You already have thieves' tools and tinker's tools. Choose one other artisan's tool.
+            </p>
+            <div className="flex flex-wrap gap-2">
+              {ARTISAN_TOOL_NAMES.filter(tool => tool !== "Tinker's Tools").map(tool => {
+                const picked = (data.artisanTools ?? []).includes(tool);
+                return (
+                  <button
+                    key={tool}
+                    type="button"
+                    onClick={() => updateData({
+                      artisanTools: picked
+                        ? (data.artisanTools ?? []).filter(item => item !== tool)
+                        : [...(data.artisanTools ?? []), tool],
+                    })}
+                    className={`px-3 py-1 rounded-full text-sm border ${picked ? 'bg-accent-red text-white border-accent-red' : 'bg-theme-secondary text-theme-primary border-theme-border'}`}
+                  >
+                    {tool}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {data.classSlug && data.subclassSlug && subclassFeatureMenusUpToLevel(data.classSlug, data.subclassSlug, data.level).map(menu => (
+          <div key={menu.key} className="bg-theme-tertiary/50 border border-theme-primary rounded-lg p-4 space-y-3">
+            <div>
+              <h4 className="text-lg font-bold text-accent-yellow-light">{menu.name}</h4>
+              <p className="text-xs text-theme-muted mt-1">Choose one.</p>
+            </div>
+            <div className="space-y-2">
+              {menu.options.map(option => {
+                const picked = data.subclassFeatureChoices?.[menu.key] === option.id;
+                return (
+                  <button
+                    key={option.id}
+                    type="button"
+                    onClick={() => updateData({
+                      subclassFeatureChoices: { ...(data.subclassFeatureChoices ?? {}), [menu.key]: option.id },
+                    })}
+                    className={`w-full text-left p-3 rounded-lg border-2 transition-all ${
+                      picked
+                        ? 'bg-accent-purple-darker border-accent-purple'
+                        : 'bg-theme-tertiary border-theme-primary hover:bg-theme-quaternary'
+                    }`}
+                  >
+                    <p className="text-sm font-bold text-accent-yellow-light">{option.label}</p>
+                    <p className="text-xs text-theme-muted mt-1">{option.description}</p>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        ))}
+
         <div className='flex justify-between'>
          <button onClick={prevStep} className="px-4 py-2 bg-theme-quaternary hover:bg-theme-hover rounded-lg text-white flex items-center">
            <ArrowLeft className="w-4 h-4 mr-2" /> Back
@@ -580,7 +644,7 @@ export const Step3Class: React.FC<StepProps> = ({ data, updateData, nextStep, pr
           onClose={() => setShowSubclassModal(false)}
           subclasses={availableSubclasses}
           onSelect={(subclass) => {
-            updateData({ subclassSlug: subclass.slug });
+            updateData({ subclassSlug: subclass.slug, subclassFeatureChoices: {} });
             setShowSubclassModal(false);
           }}
           characterClass={selectedClass?.name || 'Character'}

@@ -1,4 +1,5 @@
 import type { Character, Equipment, WeaponCustomization } from '../types/dnd';
+import { armorerIntWeapon, battleSmithIntAttack } from './artificer';
 
 type WeaponRef = Pick<Equipment, 'name' | 'weapon_category' | 'properties' | 'weapon_range'> & { slug?: string };
 
@@ -52,7 +53,10 @@ export function weaponDisplayName(character: Character, weapon: Pick<Equipment, 
 
 export function isMagicWeapon(character: Character, slug: string | undefined): boolean {
   const custom = weaponCustomization(character, slug);
-  return Boolean(custom?.magical || custom?.magicBonus);
+  if (custom?.magical || custom?.magicBonus) return true;
+  if (slug?.startsWith('magic:')) return true;
+  const row = (character.inventory ?? []).find(item => item.equipmentSlug === slug || item.magicItemSlug === slug);
+  return Boolean(row?.magicItemSlug || row?.replicated);
 }
 
 const normalize = (value: string): string =>
@@ -91,13 +95,17 @@ export function hasArcheryFightingStyle(character: Character): boolean {
 }
 
 /** Ability used for the attack and the damage: Dexterity for ranged and for the better finesse score. */
-export function weaponAbilityModifier(character: Character, weapon: Pick<Equipment, 'properties' | 'weapon_range'>): number {
+export function weaponAbilityModifier(character: Character, weapon: WeaponRef): number {
   const finesse = weapon.properties?.some(property => property.name === 'Finesse');
   const ranged = weapon.weapon_range === 'Ranged';
-  if (ranged || (finesse && character.abilities.DEX.modifier > character.abilities.STR.modifier)) {
-    return character.abilities.DEX.modifier;
-  }
-  return character.abilities.STR.modifier;
+  const physical = ranged || (finesse && character.abilities.DEX.modifier > character.abilities.STR.modifier)
+    ? character.abilities.DEX.modifier
+    : character.abilities.STR.modifier;
+  const intelligence = character.abilities.INT?.modifier ?? 0;
+  const useIntelligence = armorerIntWeapon(character, weapon.name ?? '')
+    || battleSmithIntAttack(character, isMagicWeapon(character, weapon.slug));
+  if (useIntelligence && intelligence > physical) return intelligence;
+  return physical;
 }
 
 /** d20 bonus: ability modifier, proficiency when trained, Archery on a ranged weapon, and the player's weapon edits. */

@@ -2,7 +2,7 @@ import React, { useState, useMemo } from 'react';
 import { X, Check, Sparkles, BookOpen } from 'lucide-react';
 import { SpellSelectionData } from '../types/dnd';
 import { AppSpell, getCantripsByClass, getLeveledSpellsByClass } from '../services/dataService';
-import { getSpellcastingType } from '../utils/spellUtils';
+import { getMaxPreparedSpells, getSpellcastingType } from '../utils/spellUtils';
 import { SPELL_LEARNING_RULES } from '../data/spellLearning';
 import cantripsData from '../data/cantrips.json';
 
@@ -11,6 +11,7 @@ interface SpellEditModalProps {
   level: number;
   currentSelection: SpellSelectionData;
   abilities: Record<string, number>;
+  edition?: '2014' | '2024';
   isOpen: boolean;
   onClose: () => void;
   onSave: (newSelection: SpellSelectionData) => void;
@@ -21,6 +22,7 @@ const SpellEditModal: React.FC<SpellEditModalProps> = ({
   level,
   currentSelection,
   abilities,
+  edition,
   isOpen,
   onClose,
   onSave
@@ -29,8 +31,8 @@ const SpellEditModal: React.FC<SpellEditModalProps> = ({
   const learningRules = SPELL_LEARNING_RULES[classSlug];
 
   // Get available spells
-  const availableCantrips = useMemo(() => getCantripsByClass(classSlug), [classSlug]);
-  const availableSpells = useMemo(() => getLeveledSpellsByClass(classSlug, level), [classSlug, level]);
+  const availableCantrips = useMemo(() => getCantripsByClass(classSlug, edition), [classSlug, edition]);
+  const availableSpells = useMemo(() => getLeveledSpellsByClass(classSlug, level, edition), [classSlug, level, edition]);
 
   // Calculate spell limits
   // Dynamic access to cantrips data by class and level
@@ -39,13 +41,15 @@ const SpellEditModal: React.FC<SpellEditModalProps> = ({
   const numSpells = useMemo(() => {
     if (spellcastingType === 'known' && learningRules?.spellsKnown) {
       return learningRules.spellsKnown[level - 1] || 0;
+    } else if (spellcastingType === 'prepared' && classSlug === 'artificer') {
+      return getMaxPreparedSpells(abilities, 'INT', level, 'artificer', edition ?? '2014');
     } else if (spellcastingType === 'prepared' && learningRules?.spellsPrepared) {
       return learningRules.spellsPrepared[level - 1] || 0;
     } else if (spellcastingType === 'wizard' && learningRules?.spellbookCapacity) {
       return learningRules.spellbookCapacity[level - 1] || 6;
     }
     return 0;
-  }, [spellcastingType, learningRules, level]);
+  }, [spellcastingType, learningRules, level, abilities, classSlug, edition]);
 
   const numWizardPrepared = useMemo(() => {
     if (spellcastingType === 'wizard') {

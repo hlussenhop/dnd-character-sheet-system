@@ -3,12 +3,10 @@ import { render, screen } from '@testing-library/react';
 import { StepSpells } from './StepSpells';
 import { LevelUpData } from '../../../data/classProgression';
 import { Character, LevelUpChoices } from '../../../types/dnd';
-import { loadPrimarySpells } from '../../../services/dataService';
+import { getSpellsForClass } from '../../../services/dataService';
 
 vi.mock('../../../services/dataService', () => ({
-  loadPrimarySpells: vi.fn(),
-  getBackground: vi.fn(() => undefined),
-  getSubclass: vi.fn(() => undefined),
+  getSpellsForClass: vi.fn(),
   SPELL_DATABASE: [],
 }));
 
@@ -58,7 +56,7 @@ describe('StepSpells', () => {
   const noop = () => {};
 
   beforeEach(() => {
-    vi.mocked(loadPrimarySpells).mockReturnValue(mockSpells as any);
+    vi.mocked(getSpellsForClass).mockReturnValue(mockSpells as any);
   });
 
   it('only shows spells up to the highest castable level', () => {

@@ -3,7 +3,6 @@ import { Tent, TrendingUp, TrendingDown, Dice6, Edit3 } from 'lucide-react';
 import { Character } from '../../types/dnd';
 import { LayoutSelector } from './LayoutSelector';
 import { findSpeciesByName } from '../../services/dataService';
-import { useSheetPage } from './sheetPageState';
 import { formatClassSummary } from '../../utils/multiclass';
 import { useDiceContext } from '../../hooks';
 import { RollHistoryModal } from '../RollHistory';
@@ -32,7 +31,6 @@ export const CharacterHeader: React.FC<CharacterHeaderProps> = ({
   const [rollOnSheet, setRollOnSheet] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
   const { rollHistory, clearHistory } = useDiceContext();
-  const { page, setPage, showSpellsTab } = useSheetPage();
   const variantLabel = character.selectedSpeciesVariant
     ? findSpeciesByName(character.species, character.edition)
         ?.variants?.find(v => v.slug === character.selectedSpeciesVariant)?.name ?? character.selectedSpeciesVariant
@@ -148,26 +146,6 @@ export const CharacterHeader: React.FC<CharacterHeaderProps> = ({
         isOpen={historyOpen}
         onClose={() => setHistoryOpen(false)}
       />
-      {showSpellsTab && (
-        <div className="flex gap-1 pt-3" role="tablist" aria-label="Character pages">
-          {(['sheet', 'spells'] as const).map(id => (
-            <button
-              key={id}
-              type="button"
-              role="tab"
-              aria-selected={page === id}
-              onClick={() => setPage(id)}
-              className={`px-4 py-1.5 rounded-lg text-sm font-medium font-cinzel tracking-wide transition-colors ${
-                page === id
-                  ? 'bg-accent-blue text-white'
-                  : 'bg-theme-secondary text-theme-muted hover:text-theme-primary hover:bg-theme-tertiary'
-              }`}
-            >
-              {id === 'sheet' ? 'Sheet' : 'Spells'}
-            </button>
-          ))}
-        </div>
-      )}
     </>
   );
 };

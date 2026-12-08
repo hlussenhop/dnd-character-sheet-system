@@ -10,6 +10,9 @@ interface CustomItemModalProps {
   attuned?: boolean;
   canAttune?: boolean;
   error?: string;
+  /** Shown under the title. The add-item dialog uses this while the item is only queued. */
+  description?: string;
+  submitLabel?: string;
   onSave: (item: CustomItem, quantity: number) => void;
   onDelete?: () => void;
   onToggleAttunement?: (attuned: boolean) => void;
@@ -37,6 +40,8 @@ export const CustomItemModal: React.FC<CustomItemModalProps> = ({
   attuned = false,
   canAttune = true,
   error,
+  description = 'Saved with this character on your account',
+  submitLabel,
   onSave,
   onDelete,
   onToggleAttunement,
@@ -69,7 +74,7 @@ export const CustomItemModal: React.FC<CustomItemModalProps> = ({
     : [draft.category, ...CUSTOM_ITEM_CATEGORIES];
 
   return (
-    <div className="fixed inset-0 backdrop-blur-md flex items-center justify-center z-50 p-4" onClick={onClose}>
+    <div className="fixed inset-0 backdrop-blur-md flex items-center justify-center z-[60] p-4" onClick={onClose}>
       <div
         className="bg-theme-secondary border border-theme-primary rounded-lg max-w-xl w-full max-h-[90vh] overflow-y-auto"
         onClick={event => event.stopPropagation()}
@@ -84,7 +89,7 @@ export const CustomItemModal: React.FC<CustomItemModalProps> = ({
               <h2 id="custom-item-title" className="text-xl font-bold text-theme-primary">
                 {editing ? item?.name : 'New custom item'}
               </h2>
-              <p className="text-sm text-theme-muted">Saved with this character on your account</p>
+              <p className="text-sm text-theme-muted">{description}</p>
             </div>
           </div>
           <button onClick={onClose} className="p-2 hover:bg-theme-tertiary rounded-lg" aria-label="Close">
@@ -431,7 +436,7 @@ export const CustomItemModal: React.FC<CustomItemModalProps> = ({
                 disabled={!canSave}
                 className="px-3 py-2 rounded-lg text-sm bg-emerald-600 hover:bg-emerald-500 text-white disabled:opacity-40"
               >
-                {editing ? 'Save' : 'Add to inventory'}
+                {submitLabel ?? (editing ? 'Save' : 'Add to inventory')}
               </button>
             </div>
           </div>

@@ -1,6 +1,7 @@
 import type { Character, EquippedItem, MagicItem } from '../types/dnd'
 import { getMagicItemIndexSync } from '../services/magicItems'
 import { armorCustomAcBonus } from './armorCustom'
+import { artificerClassLevel } from './artificer'
 
 /** A character attunes to three magic items. Artificer Magic Item Adept, Savant, and Master raise that. */
 const ARTIFICER_SLOTS: { level: number; slots: number }[] = [
@@ -19,11 +20,12 @@ export interface MagicBonusSource {
 export const magicEquipmentSlug = (slug: string): string => `magic:${slug}`
 
 export const isArtificer = (character: Character): boolean =>
-  character.class?.toLowerCase() === 'artificer'
+  artificerClassLevel(character) > 0
 
 export const attunementSlotCount = (character: Character): number => {
-  if (!isArtificer(character)) return 3
-  return ARTIFICER_SLOTS.find(step => character.level >= step.level)?.slots ?? 3
+  const level = artificerClassLevel(character)
+  if (level < 1) return 3
+  return ARTIFICER_SLOTS.find(step => level >= step.level)?.slots ?? 3
 }
 
 export const attunedItemCount = (character: Character): number =>

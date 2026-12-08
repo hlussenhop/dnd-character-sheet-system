@@ -10,7 +10,7 @@ import { getSpellcastingType } from '../utils/spellUtils';
 import { SPELL_LEARNING_RULES } from '../data/spellLearning';
 import { assignAbilityScoresByClass } from '../utils/abilityScoreUtils';
 import cantripsData from '../data/cantrips.json';
-import { generateQuickStartEquipment } from '../services/equipmentService';
+import { buildStartingEquipmentChoices } from '../utils/startingEquipment';
 import { rollRandomTrinket } from '../utils/trinketUtils';
 import { log } from '../utils/logger';
 
@@ -93,7 +93,7 @@ const PersonalityWizard: React.FC<PersonalityWizardProps> = ({ isOpen, onClose: 
   React.useEffect(() => {
     if (!selectedClass) return;
 
-    const allClasses = loadClasses();
+    const allClasses = loadClasses(edition);
     const extractBaseName = (fullName: string): string => {
       const parenIndex = fullName.indexOf(' (');
       return parenIndex > 0 ? fullName.substring(0, parenIndex) : fullName;
@@ -108,8 +108,8 @@ const PersonalityWizard: React.FC<PersonalityWizardProps> = ({ isOpen, onClose: 
       return;
     }
 
-    const availableCantrips = getCantripsByClass(selectedClassData.slug);
-    const availableSpells = getLeveledSpellsByClass(selectedClassData.slug, 1);
+    const availableCantrips = getCantripsByClass(selectedClassData.slug, edition);
+    const availableSpells = getLeveledSpellsByClass(selectedClassData.slug, 1, edition);
     const cantripsByClass = cantripsData as CantripsKnownData;
     const numCantrips = cantripsByClass[selectedClassData.slug]?.['1'] || 0;
     const learningRules = SPELL_LEARNING_RULES[selectedClassData.slug];
@@ -150,7 +150,7 @@ const PersonalityWizard: React.FC<PersonalityWizardProps> = ({ isOpen, onClose: 
     }
 
     setSpellSelection(autoSpellSelection);
-  }, [selectedClass]);
+  }, [selectedClass, edition]);
 
   const handlePathChoice = useCallback((choice: PathChoice) => {
     choicesRef.current.path = choice;
@@ -267,9 +267,6 @@ const PersonalityWizard: React.FC<PersonalityWizardProps> = ({ isOpen, onClose: 
     // Use custom abilities if user edited them, otherwise assign based on class priorities
     const abilities = customAbilities || assignAbilityScoresByClass(selectedClassData.slug);
 
-    // Generate quick start equipment based on class and background
-    const quickStartEquipment = generateQuickStartEquipment(selectedClassData.slug, selectedBackground || '');
-
     // Roll for a random trinket
     const randomTrinket = rollRandomTrinket();
 
@@ -287,7 +284,7 @@ const PersonalityWizard: React.FC<PersonalityWizardProps> = ({ isOpen, onClose: 
 
        selectedSkills: selectedSkills as SkillName[],
        selectedMusicalInstruments: [],
-       equipmentChoices: [], // Keep empty since we're using startingInventory
+       equipmentChoices: buildStartingEquipmentChoices(selectedClassData.slug, edition),
       hpCalculationMethod: 'max' as const,
 
       spellSelection: spellSelection,
@@ -297,12 +294,7 @@ const PersonalityWizard: React.FC<PersonalityWizardProps> = ({ isOpen, onClose: 
       selectedFeats: [],
       knownLanguages: [],
 
-      // Quick start equipment and trinket
-      startingInventory: quickStartEquipment.items.map(item => ({
-        equipmentSlug: item.equipmentSlug,
-        quantity: item.quantity,
-        equipped: item.equipped || false
-      })),
+      startingInventory: [],
       selectedTrinket: randomTrinket,
 
       // Custom text for traits

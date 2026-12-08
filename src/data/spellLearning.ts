@@ -1,5 +1,8 @@
 import { SpellLearningRules } from '../types/dnd';
 
+/** 2024 bard spells known. Index 0 is level 1. The 2014 column stays in SPELL_LEARNING_RULES. */
+export const BARD_SPELLS_KNOWN_2024 = [4, 5, 6, 7, 9, 10, 11, 12, 14, 15, 16, 16, 17, 17, 18, 18, 19, 20, 21, 22];
+
 // Spell Learning Rules by Class
 export const SPELL_LEARNING_RULES: Record<string, SpellLearningRules> = {
   wizard: {

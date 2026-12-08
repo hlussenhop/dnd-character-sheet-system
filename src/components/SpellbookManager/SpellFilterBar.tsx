@@ -15,6 +15,7 @@ interface SpellFilterBarProps {
   availableSchools: string[];
   availableClasses: string[];
   availableBooks: string[];
+  editions?: Array<'all' | '2014' | '2024'>;
 }
 
 const LEVELS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
@@ -47,6 +48,7 @@ export const SpellFilterBar: React.FC<SpellFilterBarProps> = ({
   availableSchools,
   availableClasses,
   availableBooks,
+  editions = ['all', '2014', '2024'],
 }) => {
   const [open, setOpen] = useState(false);
   const count = spellFilterCount(filters);
@@ -83,7 +85,7 @@ export const SpellFilterBar: React.FC<SpellFilterBarProps> = ({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {(['all', '2014', '2024'] as const).map(edition => (
+          {editions.map(edition => (
             <button
               key={edition}
               type="button"

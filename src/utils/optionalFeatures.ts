@@ -8,6 +8,7 @@ import features from '../data/optionalFeatures.json'
 import progression from '../data/optionalFeatureProgression.json'
 import type { Character, Edition, SensesGrant, SkillName } from '../types/dnd'
 import { SKILL_TO_ABILITY, getModifier } from '../services/dataService'
+import { ARMOR_PLAN_SLUGS } from './artificer'
 
 export interface OptionalFeaturePrerequisite {
   level?: number
@@ -63,6 +64,8 @@ export interface OptionalFeatureAllowance {
   required: string[]
   /** How many more than the previous level. Present on picks-at-level results. */
   gain?: number
+  /** At least one selected option must be one of these slugs. */
+  oneOf?: string[]
 }
 
 export const OPTIONAL_FEATURES = features as OptionalFeature[]
@@ -136,6 +139,15 @@ export const optionalFeatureAllowance = (
     }
   }
 
+  const armorer = (subclassSlug ?? '').toLowerCase().replace(/-2024$/, '') === 'armorer'
+  if (classSlug === 'artificer' && edition === '2024' && armorer && level >= 9) {
+    const plans = byType.get('MP')
+    if (plans) {
+      plans.known += 1
+      plans.oneOf = ARMOR_PLAN_SLUGS
+    }
+  }
+
   return [...byType.values()].filter(row => row.known > 0)
 }
 
@@ -152,8 +164,14 @@ export const optionalFeaturePicksAtLevel = (
     (level <= 1 ? [] : optionalFeatureAllowance(classSlug, edition, level - 1, subclassSlug, selected))
       .map(row => [row.featureType, row.known]),
   )
+  const armorer = (subclassSlug ?? '').toLowerCase().replace(/-2024$/, '') === 'armorer'
+  const armorPlanJustGained = classSlug === 'artificer' && edition === '2024' && armorer && level >= 9 && level - 1 < 9
   return now
-    .map(row => ({ ...row, gain: row.known - (previous.get(row.featureType) ?? 0) }))
+    .map(row => ({
+      ...row,
+      gain: row.known - (previous.get(row.featureType) ?? 0),
+      oneOf: armorPlanJustGained ? row.oneOf : undefined,
+    }))
     .filter(row => (row.gain ?? 0) > 0)
 }
 
@@ -258,7 +276,11 @@ export function randomOptionalFeatures(
     const pool = optionalFeaturesForPick(group.featureType, edition, level, classSlug, context, pact).map(feature => feature.slug)
     const required = group.required.filter(slug => pool.includes(slug))
     const shuffled = pool.filter(slug => !required.includes(slug)).sort(() => Math.random() - 0.5)
-    const picks = [...required, ...shuffled].slice(0, group.known)
+    let picks = [...required, ...shuffled].slice(0, group.known)
+    if (group.oneOf?.length && !picks.some(slug => group.oneOf?.includes(slug))) {
+      const armor = pool.find(slug => group.oneOf?.includes(slug))
+      if (armor) picks = [...picks.filter(slug => slug !== armor).slice(0, Math.max(0, group.known - 1)), armor]
+    }
     next.push(...picks)
     context = [...context, ...picks]
   }
@@ -278,8 +300,12 @@ export const optionalFeatureSelectionComplete = (
   selected: string[],
   edition: Edition,
 ): boolean =>
-  groups.every(group =>
-    selected.filter(slug => getOptionalFeature(slug, edition)?.featureTypes.includes(group.featureType)).length === group.known)
+  groups.every(group => {
+    const chosen = selected.filter(slug => getOptionalFeature(slug, edition)?.featureTypes.includes(group.featureType))
+    if (chosen.length !== group.known) return false
+    if (group.oneOf?.length && !chosen.some(slug => group.oneOf?.includes(slug))) return false
+    return true
+  })
 
 /** Skills and senses stored on the feature. Spell text stays on the record. */
 export const applyOptionalFeatureGrants = (character: Character, slugs: string[]): void => {

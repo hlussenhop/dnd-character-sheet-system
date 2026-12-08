@@ -101,6 +101,11 @@ export const StepOverview: React.FC<StepOverviewProps> = ({
                 {choice.type === 'invocation' && 'Eldritch Invocation'}
                 {choice.type === 'metamagic' && 'Metamagic'}
                 {choice.type === 'pact-boon' && 'Pact Boon'}
+                {choice.type === 'skill-expertise' && 'Expertise'}
+                {choice.type === 'weapon-mastery' && 'Weapon Mastery'}
+                {choice.type === 'spell-mastery' && 'Spell Mastery'}
+                {choice.type === 'signature-spells' && 'Signature Spells'}
+                {choice.type === 'mystic-arcanum' && 'Mystic Arcanum'}
               </li>
             ))}
             {levelUpData.optionalFeaturePicks && !choices.some(choice =>

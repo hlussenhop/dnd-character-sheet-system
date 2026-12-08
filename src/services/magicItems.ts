@@ -1,5 +1,6 @@
 import type { Edition, MagicItem } from '../types/dnd';
 import { loadChunked } from './contentChunks';
+import { spellScrollItem } from '../utils/spellScrolls';
 
 type MagicItemIndex = Omit<MagicItem, 'description'>;
 
@@ -37,10 +38,15 @@ export const resolveMagicItemSlug = async (slug: string, edition?: Edition): Pro
   return index.some(item => item.slug === `${slug}-2024`) ? `${slug}-2024` : slug;
 };
 
-/** One item, including its description. */
+/** One item, including its description. A spell scroll is built from its spell. */
 export const getMagicItem = async (slug: string): Promise<MagicItem | undefined> => {
   const cached = loaded.get(slug);
   if (cached) return cached;
+  const scroll = await spellScrollItem(slug);
+  if (scroll) {
+    loaded.set(slug, scroll);
+    return scroll;
+  }
   const index = await loadMagicItemIndex();
   const hit = index.find(item => item.slug === slug);
   if (!hit) return undefined;

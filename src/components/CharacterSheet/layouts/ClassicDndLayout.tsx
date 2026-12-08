@@ -13,6 +13,8 @@ import {
   Conditions,
   CoinManagement,
   SpellcastingSection,
+  NotesSection,
+  SheetSections,
   EquipmentSection,
   ProficienciesAndLanguages,
   FeaturesSection,
@@ -20,7 +22,7 @@ import {
 } from '../index';
 import { SpellPreparationModal } from '../../SpellPreparationModal';
 import { hasPreparedCasting, preparableSpells } from '../../../utils/multiclass';
-import { useSheetPage } from '../sheetPageState';
+import { characterHasSpellPage } from '../sheetPageState';
 
 /**
  * ClassicDndLayout
@@ -36,7 +38,7 @@ export const ClassicDndLayout: React.FC<CharacterSheetProps> = ({
   onAddItem, onRemoveItem, setEquipmentModal, onOpenDiceTray
 }) => {
   const [showSpellPreparationModal, setShowSpellPreparationModal] = useState(false);
-  const { page } = useSheetPage();
+  const showSpells = characterHasSpellPage(character);
 
 
 
@@ -63,13 +65,9 @@ export const ClassicDndLayout: React.FC<CharacterSheetProps> = ({
           onOpenDiceTray={onOpenDiceTray}
         />
 
-        {page === 'spells' ? (
-          <SpellcastingSection
-            character={character}
-            onUpdateCharacter={onUpdateCharacter}
-            onSpellPreparation={() => setShowSpellPreparationModal(true)}
-          />
-        ) : (
+        <SheetSections
+          showSpells={showSpells}
+          sheet={(
         <div className="grid grid-cols-12 gap-4 items-start">
           <div className="col-span-9 flex flex-col gap-4">
           <div className="grid grid-cols-9 gap-4 items-start">
@@ -220,25 +218,9 @@ export const ClassicDndLayout: React.FC<CharacterSheetProps> = ({
 
           </div>
           </div>
-
-          <div className="bg-theme-secondary border border-theme-secondary rounded-lg p-4 shadow-lg">
-            <h2 className="text-sm font-bold mb-3 text-theme-muted uppercase tracking-wider font-cinzel">
-              Inventory
-            </h2>
-            <EquipmentSection
-              character={character}
-              onUpdateCharacter={onUpdateCharacter}
-              onEquipArmor={onEquipArmor}
-              onEquipWeapon={onEquipWeapon}
-              onUnequipItem={onUnequipItem}
-              onAddItem={onAddItem}
-              onRemoveItem={onRemoveItem}
-              setEquipmentModal={setEquipmentModal}
-            />
-          </div>
           </div>
 
-          {/* RIGHT COLUMN - stays beside the left and middle, including inventory */}
+          {/* RIGHT COLUMN - stays beside the left and middle */}
           <div className="col-span-3 self-stretch flex flex-col gap-4">
               {/* Active Equipment */}
               <div className="bg-theme-secondary border border-theme-secondary rounded-lg p-4 shadow-lg">
@@ -267,19 +249,38 @@ export const ClassicDndLayout: React.FC<CharacterSheetProps> = ({
                />
              </div>
 
-            <div className="mt-auto bg-theme-secondary border border-theme-secondary rounded-lg p-4 shadow-lg">
-              <h2 className="text-sm font-bold mb-3 text-theme-muted uppercase tracking-wider font-cinzel">
-                Features & Traits
-              </h2>
-              <FeaturesSection
-                character={character}
-                onFeatureClick={onFeatureClick}
-                layoutMode="classic-dnd"
-              />
-            </div>
            </div>
         </div>
-        )}
+          )}
+          features={(
+            <FeaturesSection
+              character={character}
+              onFeatureClick={onFeatureClick}
+              onUpdateCharacter={onUpdateCharacter}
+              layoutMode="classic-dnd"
+            />
+          )}
+          inventory={(
+            <EquipmentSection
+              character={character}
+              onUpdateCharacter={onUpdateCharacter}
+              onEquipArmor={onEquipArmor}
+              onEquipWeapon={onEquipWeapon}
+              onUnequipItem={onUnequipItem}
+              onAddItem={onAddItem}
+              onRemoveItem={onRemoveItem}
+              setEquipmentModal={setEquipmentModal}
+            />
+          )}
+          spells={(
+            <SpellcastingSection
+              character={character}
+              onUpdateCharacter={onUpdateCharacter}
+              onSpellPreparation={() => setShowSpellPreparationModal(true)}
+            />
+          )}
+          notes={<NotesSection character={character} onUpdateCharacter={onUpdateCharacter} />}
+        />
 
         {/* Spell Preparation Modal */}
         {hasPreparedCasting(character) && (

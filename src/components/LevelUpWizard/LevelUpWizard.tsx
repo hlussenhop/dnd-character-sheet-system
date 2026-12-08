@@ -16,6 +16,7 @@ import { createPortal } from 'react-dom';
 import { Character, LevelUpChoices } from '../../types/dnd';
 import { LevelUpData } from '../../data/classProgression';
 import { calculateLevelUpData, getLevelUpSteps, applyLevelUp } from '../../utils/levelUpUtils';
+import { subclassFeatureMenusAtLevel } from '../../utils/subclassCatalog';
 import { getClassEntries, projectCharacterForClass } from '../../utils/multiclass';
 
 import { StepClass } from './steps/StepClass';
@@ -25,9 +26,15 @@ import { StepASIFeat } from './steps/StepASIFeat';
 import { StepSubclass } from './steps/StepSubclass';
 import { StepSpells } from './steps/StepSpells';
 import { StepFightingStyle } from './steps/StepFightingStyle';
+import { StepExpertise } from './steps/StepExpertise';
+import { StepWeaponMastery } from './steps/StepWeaponMastery';
+import { StepSpellMastery } from './steps/StepSpellMastery';
+import { StepSignatureSpells } from './steps/StepSignatureSpells';
+import { StepMysticArcanum } from './steps/StepMysticArcanum';
 import { StepOptionalFeatures } from './steps/StepOptionalFeatures';
 import { StepFeatures } from './steps/StepFeatures';
 import { StepConfirm } from './steps/StepConfirm';
+import { StepFeatureOption } from './steps/StepFeatureOption';
 
 interface LevelUpWizardProps {
   isOpen: boolean;
@@ -58,7 +65,6 @@ export const LevelUpWizard: React.FC<LevelUpWizardProps> = ({
     () => (isOpen ? calculateLevelUpData(character, classSlug) : null),
     [isOpen, character, classSlug],
   );
-  const steps = useMemo(() => (levelUpData ? ['class', ...getLevelUpSteps(levelUpData)] : []), [levelUpData]);
 
   // Class steps (subclass, spells, class options, features) see the class level and that class's subclass.
   const classView = useMemo(() => projectCharacterForClass(character, classSlug), [character, classSlug]);
@@ -67,6 +73,15 @@ export const LevelUpWizard: React.FC<LevelUpWizardProps> = ({
       ? { ...levelUpData, fromLevel: levelUpData.fromClassLevel ?? levelUpData.fromLevel, toLevel: levelUpData.toClassLevel ?? levelUpData.toLevel }
       : null),
     [levelUpData],
+  );
+  const featureMenus = useMemo(() => {
+    if (!classLevelUpData) return [];
+    const subclass = choices.subclassChosen || classView.subclass;
+    return subclassFeatureMenusAtLevel(classView.classSlug, subclass, classLevelUpData.toLevel);
+  }, [classLevelUpData, classView, choices.subclassChosen]);
+  const steps = useMemo(
+    () => (levelUpData ? ['class', ...getLevelUpSteps(levelUpData, featureMenus)] : []),
+    [levelUpData, featureMenus],
   );
 
   if (!isOpen || !levelUpData || !classLevelUpData) return null;
@@ -140,8 +155,27 @@ export const LevelUpWizard: React.FC<LevelUpWizardProps> = ({
         if (currentStep === 'fighting-style') {
           return <StepFightingStyle {...classStepProps} />;
         }
+        if (currentStep === 'expertise') {
+          return <StepExpertise {...classStepProps} />;
+        }
+        if (currentStep === 'weapon-mastery') {
+          return <StepWeaponMastery {...classStepProps} />;
+        }
+        if (currentStep === 'spell-mastery') {
+          return <StepSpellMastery {...classStepProps} />;
+        }
+        if (currentStep === 'signature-spells') {
+          return <StepSignatureSpells {...classStepProps} />;
+        }
+        if (currentStep === 'mystic-arcanum') {
+          return <StepMysticArcanum {...classStepProps} />;
+        }
         if (currentStep === 'optional-features') {
           return <StepOptionalFeatures {...classStepProps} />;
+        }
+        if (currentStep.startsWith('feature-option-')) {
+          const menuIndex = parseInt(currentStep.slice('feature-option-'.length), 10);
+          return <StepFeatureOption key={currentStep} {...classStepProps} menu={featureMenus[menuIndex]} />;
         }
         if (currentStep === 'features') {
           return <StepFeatures {...classStepProps} />;

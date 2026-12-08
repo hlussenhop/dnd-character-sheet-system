@@ -29,7 +29,9 @@ export const StepASIFeat: React.FC<StepASIFeatProps> = ({
   onNext,
   onPrev
 }) => {
-  const [choiceType, setChoiceType] = useState<'asi' | 'feat'>('asi');
+  const epicOnly = !levelUpData.choices.some(choice => choice.type === 'asi')
+    && levelUpData.choices.some(choice => choice.type === 'feat');
+  const [choiceType, setChoiceType] = useState<'asi' | 'feat'>(epicOnly ? 'feat' : 'asi');
   const [asiSelections, setAsiSelections] = useState<Array<{ ability: AbilityName; increase: number }>>([]);
   const [selectedFeat, setSelectedFeat] = useState<string>('');
   const [featChoices, setFeatChoices] = useState<FeatChoiceMap | undefined>();
@@ -57,7 +59,8 @@ export const StepASIFeat: React.FC<StepASIFeatProps> = ({
       ...(character.proficiencies?.tools ?? []),
     ],
     edition: character.edition
-  }, 'asi').filter(feat => feat.repeatable || !heldFeats.includes(feat.slug));
+  }, 'asi').filter(feat => feat.repeatable || !heldFeats.includes(feat.slug))
+    .filter(feat => !epicOnly || feat.category === 'epic_boon');
 
   const handleSelectFeat = (feat: Feat) => {
     if (getFeatChoiceSections(feat).length > 0) {
@@ -119,15 +122,17 @@ export const StepASIFeat: React.FC<StepASIFeatProps> = ({
     <div className="space-y-6">
       <div>
         <h3 className="text-2xl font-bold text-accent-red mb-2">
-          Ability Score Improvement
+          {epicOnly ? 'Choose an Epic Boon' : 'Ability Score Improvement'}
         </h3>
         <p className="text-theme-secondary">
-          Choose to increase your ability scores or gain a new feat.
+          {epicOnly
+            ? 'Choose an Epic Boon feat.'
+            : 'Choose to increase your ability scores or gain a new feat.'}
         </p>
       </div>
 
       {/* Choice Type Toggle */}
-      <div className="flex gap-4">
+      {!epicOnly && <div className="flex gap-4">
         <button
           onClick={() => setChoiceType('asi')}
           className={`flex-1 py-3 px-4 rounded-lg font-semibold transition-all ${
@@ -148,7 +153,7 @@ export const StepASIFeat: React.FC<StepASIFeatProps> = ({
         >
           Choose a Feat
         </button>
-      </div>
+      </div>}
 
       {/* ASI Selection */}
       {choiceType === 'asi' && (
@@ -220,7 +225,9 @@ export const StepASIFeat: React.FC<StepASIFeatProps> = ({
 
           {availableFeats.length === 0 && (
             <div className="bg-theme-tertiary border border-theme-primary rounded-lg p-4 text-sm text-theme-primary">
-              No feats meet your current prerequisites. Choose an Ability Score Increase instead.
+              {epicOnly
+                ? 'No Epic Boon feats meet your current prerequisites.'
+                : 'No feats meet your current prerequisites. Choose an Ability Score Increase instead.'}
             </div>
           )}
 

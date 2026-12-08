@@ -11,7 +11,7 @@
  * The normalized array is always length 10 (0..9) to cover up to 9th-level slots.
  */
 
-import { SPELL_SLOTS_BY_CLASS } from '../data/spellSlots';
+import { slotsForClass } from '../data/spellSlots';
 
 const ZERO_BASED_SLOT_CLASSES = new Set(['bard']);
 
@@ -44,11 +44,12 @@ export function sheetSpellSlots(
   classLevel: number,
   stored: number[] = [],
   shared: number[] | null = null,
+  edition: '2014' | '2024' = '2014',
 ): number[] {
   if (shared) return shared;
   if (stored.length >= 10 && stored[0] === 0) return stored;
   if (stored.some(count => count > 0)) return normalizeSpellSlots(classSlug, stored);
-  return normalizeSpellSlots(classSlug, SPELL_SLOTS_BY_CLASS[classSlug]?.[classLevel] ?? []);
+  return normalizeSpellSlots(classSlug, slotsForClass(classSlug, classLevel, edition) ?? []);
 }
 
 /**

@@ -1,11 +1,11 @@
 import React, { useRef, useEffect, useState } from 'react';
 import { ArrowLeft, ArrowRight, Check, Shuffle, MoreHorizontal } from 'lucide-react';
 import { StepProps } from '../types/wizard.types';
-import { loadClasses, getCantripsByClass, getLeveledSpellsByClass, AppSpell, SPELLS_KNOWN_BY_CLASS } from '../../../services/dataService';
+import { loadClasses, getCantripsByClass, getLeveledSpellsByClass, getSpellsForClass, AppSpell, SPELLS_KNOWN_BY_CLASS, SPELL_DATABASE } from '../../../services/dataService';
 import SpellDetailsModal from '../../SpellDetailsModal';
 import { SpellBlurb } from '../../SpellBlurb';
+import { calculateFeaturesForLevel } from '../../../utils/highLevelCreationUtils';
 import {
-  getSpellcastingType,
   cleanupInvalidSpellSelections,
   getAvailableSpellLevels,
   getMaxPreparedSpells,
@@ -29,6 +29,34 @@ const RandomizeButton: React.FC<{ onClick: () => void; title?: string; className
     </button>
   );
 };
+
+const PickButtons: React.FC<{
+  options: string[];
+  selected: string[];
+  labelFor: (slug: string) => string;
+  onToggle: (slug: string) => void;
+}> = ({ options, selected, labelFor, onToggle }) => (
+  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-48 overflow-y-auto mb-3">
+    {options.length === 0 && <p className="text-sm text-theme-secondary">No spells of this level are available yet.</p>}
+    {options.map(slug => {
+      const picked = selected.includes(slug);
+      return (
+        <button
+          key={slug}
+          type="button"
+          onClick={() => onToggle(slug)}
+          className={`text-left px-3 py-2 rounded-lg border ${
+            picked
+              ? 'border-accent-red bg-theme-secondary text-theme-text'
+              : 'border-theme-border bg-theme-secondary/50 text-theme-text'
+          }`}
+        >
+          {labelFor(slug)}
+        </button>
+      );
+    })}
+  </div>
+);
 
 export const Step4Spells: React.FC<StepProps> = ({ data, updateData, nextStep, prevStep, getNextStepLabel }) => {
   const allClasses = loadClasses(data.edition);
@@ -79,11 +107,12 @@ export const Step4Spells: React.FC<StepProps> = ({ data, updateData, nextStep, p
   }
 
   const spellcasting = selectedClass.spellcasting!;
-  const spellcastingType = getSpellcastingType(selectedClass.slug);
-  const availableCantrips = getCantripsByClass(data.classSlug, data.edition, data.background, data.subclassSlug || undefined);
+  const spellcastingType = spellcasting.type;
+  const availableCantrips = getCantripsByClass(data.classSlug, data.edition, data.background, data.subclassSlug || undefined)
+    .filter(spell => !(data.classSlug === 'artificer' && data.edition === '2024' && spell.slug === 'mending'));
 
   // Get all available spell levels based on character level
-  const availableSpellLevels = getAvailableSpellLevels(data.classSlug, data.level);
+  const availableSpellLevels = getAvailableSpellLevels(data.classSlug, data.level, data.edition);
 
   // Get all spells from available levels
   const availableSpells: AppSpell[] = availableSpellLevels.flatMap(level =>
@@ -100,7 +129,7 @@ export const Step4Spells: React.FC<StepProps> = ({ data, updateData, nextStep, p
   // Calculate max spells based on caster type
   let maxPreparedSpellsAtLevel: number;
   if (spellcastingType === 'prepared') {
-    maxPreparedSpellsAtLevel = getMaxPreparedSpells(data.abilities, spellcasting.ability, data.level);
+    maxPreparedSpellsAtLevel = getMaxPreparedSpells(data.abilities, spellcasting.ability, data.level, data.classSlug, data.edition);
   } else if (spellcastingType === 'known') {
     // For known casters, use level-aware spells known data
     maxPreparedSpellsAtLevel = (SPELLS_KNOWN_BY_CLASS as Record<string, Record<string, number>>)[data.classSlug]?.[data.level] || spellcasting.spellsKnownOrPrepared;
@@ -206,7 +235,23 @@ export const Step4Spells: React.FC<StepProps> = ({ data, updateData, nextStep, p
     spellsComplete = spellbookComplete && dailyComplete;
   }
 
-  const allSelectionsComplete = cantripsComplete && spellsComplete;
+  const creationFeatures = calculateFeaturesForLevel(data.classSlug, data.edition, data.level);
+  const masteryChoice = creationFeatures?.requiredChoices.find(choice => choice.choice.type === 'spell-mastery');
+  const signatureChoice = creationFeatures?.requiredChoices.find(choice => choice.choice.type === 'signature-spells');
+  const arcanumChoices = creationFeatures?.requiredChoices.filter(choice => choice.choice.type === 'mystic-arcanum') ?? [];
+  const spellBySlug = (slug: string) => SPELL_DATABASE.find(spell => spell.slug === slug);
+  const book = data.spellSelection.spellbook ?? [];
+  const bookOfLevel = (level: number) => book.filter(slug => spellBySlug(slug)?.level === level);
+  const arcanumLevel = (description: string) => {
+    const match = description.match(/(\d+)(?:st|nd|rd|th)-level/);
+    return match ? Number(match[1]) : 0;
+  };
+  const masteryComplete = !masteryChoice || Boolean(data.spellMastery?.first && data.spellMastery?.second);
+  const signatureComplete = !signatureChoice || (data.signatureSpells?.length ?? 0) === (signatureChoice.choice.count ?? 2);
+  const arcanumComplete = arcanumChoices.every(choice =>
+    (data.mysticArcanum ?? []).some(pick => pick.level === arcanumLevel(choice.choice.description))
+  );
+  const allSelectionsComplete = cantripsComplete && spellsComplete && masteryComplete && signatureComplete && arcanumComplete;
 
 
 
@@ -649,6 +694,82 @@ export const Step4Spells: React.FC<StepProps> = ({ data, updateData, nextStep, p
             <ArrowRight className='w-4 h-4' />
           </button>
         </div>
+
+        {(masteryChoice || signatureChoice || arcanumChoices.length > 0) && (
+          <div className="space-y-4">
+            {masteryChoice && (
+              <div className="bg-theme-tertiary/50 border border-theme-primary rounded-lg p-4">
+                <h4 className="font-bold text-theme-primary mb-2">Spell Mastery</h4>
+                <p className="text-sm text-theme-secondary mb-3">Choose 1 level 1 and 1 level 2 spell from your spellbook.</p>
+                <PickButtons
+                  options={bookOfLevel(1)}
+                  selected={data.spellMastery?.first ? [data.spellMastery.first] : []}
+                  labelFor={slug => spellBySlug(slug)?.name ?? slug}
+                  onToggle={slug => updateData({
+                    spellMastery: {
+                      first: data.spellMastery?.first === slug ? '' : slug,
+                      second: data.spellMastery?.second ?? '',
+                    },
+                  })}
+                />
+                <PickButtons
+                  options={bookOfLevel(2)}
+                  selected={data.spellMastery?.second ? [data.spellMastery.second] : []}
+                  labelFor={slug => spellBySlug(slug)?.name ?? slug}
+                  onToggle={slug => updateData({
+                    spellMastery: {
+                      first: data.spellMastery?.first ?? '',
+                      second: data.spellMastery?.second === slug ? '' : slug,
+                    },
+                  })}
+                />
+              </div>
+            )}
+            {signatureChoice && (
+              <div className="bg-theme-tertiary/50 border border-theme-primary rounded-lg p-4">
+                <h4 className="font-bold text-theme-primary mb-2">Signature Spells</h4>
+                <p className="text-sm text-theme-secondary mb-3">
+                  Choose {signatureChoice.choice.count ?? 2} level 3 spells from your spellbook.
+                </p>
+                <PickButtons
+                  options={bookOfLevel(3)}
+                  selected={data.signatureSpells ?? []}
+                  labelFor={slug => spellBySlug(slug)?.name ?? slug}
+                  onToggle={slug => {
+                    const current = data.signatureSpells ?? [];
+                    const limit = signatureChoice.choice.count ?? 2;
+                    const next = current.includes(slug)
+                      ? current.filter(item => item !== slug)
+                      : current.length < limit ? [...current, slug] : current;
+                    updateData({ signatureSpells: next });
+                  }}
+                />
+              </div>
+            )}
+            {arcanumChoices.map(choice => {
+              const level = arcanumLevel(choice.choice.description);
+              const options = getSpellsForClass('warlock', data.edition).filter(spell => spell.level === level);
+              const selected = (data.mysticArcanum ?? []).find(pick => pick.level === level)?.slug;
+              return (
+                <div key={choice.level} className="bg-theme-tertiary/50 border border-theme-primary rounded-lg p-4">
+                  <h4 className="font-bold text-theme-primary mb-2">Mystic Arcanum</h4>
+                  <p className="text-sm text-theme-secondary mb-3">{choice.choice.description}</p>
+                  <PickButtons
+                    options={options.map(spell => spell.slug)}
+                    selected={selected ? [selected] : []}
+                    labelFor={slug => options.find(spell => spell.slug === slug)?.name ?? slug}
+                    onToggle={slug => {
+                      const rest = (data.mysticArcanum ?? []).filter(pick => pick.level !== level);
+                      updateData({
+                        mysticArcanum: selected === slug ? rest : [...rest, { level, slug }],
+                      });
+                    }}
+                  />
+                </div>
+              );
+            })}
+          </div>
+        )}
 
         {/* Validation Feedback */}
         {!allSelectionsComplete && validationMessages.length > 0 && (

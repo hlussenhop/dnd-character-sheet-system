@@ -123,6 +123,13 @@ export interface CharacterClassEntry {
   hitDie: number;         // 6, 8, 10 or 12
 }
 
+/** A titled note kept with the character. */
+export interface CharacterNote {
+  id: string;
+  title: string;
+  body: string;
+}
+
 export interface Character {
   id: string;
   name: string;
@@ -150,6 +157,10 @@ export interface Character {
   pactBoon?: 'blade' | 'chain' | 'tome'; // 2024 Warlock Level 1 choice (moved from Level 3)
   expertiseSkills?: string[]; // Rogue, Ranger, Bard: Skills/tools with double proficiency
   weaponMastery?: string[]; // Rogue, Fighter, Barbarian, Paladin: Mastered weapon slugs
+  spellMastery?: { first: string; second: string };
+  signatureSpells?: string[];
+  /** Warlock Mystic Arcanum spells, one per spell level from 6th through 9th. */
+  mysticArcanum?: { level: number; slug: string }[];
   fightingStyle?: string; // Fighter, Paladin, Ranger: Fighting Style slug
   eldritchInvocations?: string[]; // Warlock: Eldritch Invocation slugs
   /** Invocations, maneuvers, metamagic, infusions, and the other optional class features. */
@@ -218,6 +229,8 @@ export interface Character {
       backgroundFeatures: Array<{name: string, description: string}>; // Background features and descriptions
       musicalInstrumentProficiencies: string[]; // Musical instruments proficient in (for bards)
    };
+  /** Titled notes kept with this character. */
+  notes?: CharacterNote[];
 
   // Sprint 2: Spellcasting data (enhanced for differentiated types)
   spellcasting?: {
@@ -232,6 +245,8 @@ export interface Character {
     spellsKnown?: string[];        // Known casters: fixed list (Bard, Sorcerer, etc.)
     spellbook?: string[];          // Wizards: permanent spellbook
     preparedSpells?: string[];     // Prepared casters: daily selection (Cleric, Druid, etc.)
+    /** Subclass spells that are always prepared and do not count against the limit. */
+    alwaysPrepared?: string[];
 
     // Spell slots and usage
     spellSlots: number[];          // Maximum slots by level [cantrips, 1st, 2nd, ...]
@@ -276,6 +291,8 @@ export interface Character {
     subclassFeatures: Array<{ name: string; slug: string; level: number; source: 'subclass' }>;
 
   };
+  /** Chosen option for a subclass feature that grants one feature. Keyed by subclass, feature, and level. */
+  subclassFeatureChoices?: Record<string, string>;
   selectedFeats?: string[]; // Feat slugs selected during character creation
   featChoices?: Record<string, FeatChoiceMap>; // Additional choices for feats (e.g., Elemental Adept damage type)
 
@@ -303,6 +320,13 @@ export interface Character {
 
   // Level progression and resource tracking
   resources?: ResourceTracker[]; // Trackable class resources (Second Wind, Action Surge, etc.)
+  /** Artificer subclass gadgets recorded on the sheet. Not a combat engine. */
+  artificerState?: {
+    elixirs?: string[];
+    armorModel?: string;
+    cannon?: { present: boolean; size: 'Small' | 'Tiny'; mode: string };
+    defenderHp?: number;
+  };
   levelHistory?: LevelUpRecord[]; // Record of all level-ups and choices made
 
   // Feat effects and bonuses
@@ -373,10 +397,26 @@ export type AbilityName = keyof Character['abilities'];
 export type SkillName = keyof Character['skills'];
 
 // Equipment and Skill interfaces for character creation
+/** A starting item the player picks from a kind, e.g. "any simple weapon". */
+export type StartingGearPick =
+  | 'simple-weapon'
+  | 'simple-melee-weapon'
+  | 'martial-weapon'
+  | 'martial-melee-weapon'
+  | 'musical-instrument'
+  | 'artisan-tool-or-instrument'
+  | 'arcane-focus'
+  | 'druidic-focus'
+  | 'holy-symbol';
+
 export interface EquipmentItem {
   name: string;
-  type: 'weapon' | 'armor' | 'gear' | 'tool';
+  /** 'coins' is gold in a starting package; quantity is the gp amount. */
+  type: 'weapon' | 'armor' | 'gear' | 'tool' | 'coins';
   quantity: number;
+  /** Catalog item. For a pick, the item the player chose. */
+  slug?: string;
+  pick?: StartingGearPick;
   weight?: number;
   /** Edited contents of a pack. Absent means the printed pack list. */
   contents?: Array<{ name: string; quantity: number; slug?: string }>;
@@ -480,6 +520,8 @@ export interface EquippedItem {
   /** Catalog slug when this row is a magic item. */
   magicItemSlug?: string;
   attuned?: boolean; // Is this magic item attuned? (requires attunement slot)
+  /** Created by an Artificer's Infuse Item or Replicate Magic Item feature. */
+  replicated?: boolean;
   notes?: string; // Player notes about the item
   trinket?: TrinketData; // If this is a trinket item
   /** Player edits to a weapon row. Attack and damage rolls read these. */
@@ -788,9 +830,13 @@ export interface CharacterCreationData {
   selectedSkills: SkillName[]; // Skills chosen from class options (Step 2)
   selectedMusicalInstruments: string[]; // Musical instruments chosen from class options (Step 2)
   overflowSkills?: string[]; // Skills chosen via "Any Skill" duplicate rule (Step 2)
-   equipmentChoices: EquipmentChoice[]; // Equipment selection choices
-   equipmentChoice?: 'background' | 'gold' | null; // 2024: Choose background equipment or gold
-   equipmentGold?: number; // Gold amount for gold choice
+   equipmentChoices: EquipmentChoice[]; // Class starting equipment choices
+   /**
+    * 'gold' trades gear for coins. 2024: the background's items for 50 gp.
+    * 2014: class and background gear for rolled starting wealth.
+    */
+   equipmentChoice?: 'background' | 'gold' | null;
+   equipmentGold?: number; // Gold from the 'gold' choice (2014: what is left after shopping)
    hpCalculationMethod: 'max' | 'rolled';
   rolledHP?: number; // If rolled, store the result
 
@@ -800,6 +846,9 @@ export interface CharacterCreationData {
   pactBoon?: 'blade' | 'chain' | 'tome'; // 2024 Warlock
   expertiseSkills?: string[]; // Rogue, Ranger, Bard: 2 skills/tools
   weaponMastery?: string[]; // Rogue, Fighter, Barbarian, Paladin: 2-3 weapons
+  spellMastery?: { first: string; second: string };
+  signatureSpells?: string[];
+  mysticArcanum?: { level: number; slug: string }[];
    fightingStyle?: string; // Fighter, Paladin, Ranger
    eldritchInvocations?: string[]; // Warlock: Eldritch Invocation slugs
    secondWindUses?: number; // 2024 Fighter: Second Wind uses remaining
@@ -812,9 +861,13 @@ export interface CharacterCreationData {
 
   // Sprint 5: Subclass, Fighting Style, and Feats
   subclassSlug?: string | null;
+  /** Chosen option for each subclass feature that grants one feature. */
+  subclassFeatureChoices?: Record<string, string>;
   selectedFightingStyle?: string | null;
   /** Invocations, maneuvers, metamagic, infusions, and the other optional class features. */
   optionalFeatures?: string[];
+  /** Artisan's tools chosen for an Artificer. */
+  artisanTools?: string[];
   selectedFeats?: string[]; // Array of feat slugs
   featChoices?: Record<string, FeatChoiceMap>; // Additional choices for feats (e.g., Elemental Adept damage type)
 
@@ -1396,6 +1449,9 @@ export interface LevelUpChoices {
   /** Instrument picked when multiclassing into Bard */
   multiclassInstrument?: string;
 
+  /** Artisan's tools picked for an Artificer level-up or multiclass. */
+  artisanTools?: string[];
+
   /** Hit points rolled (if not using average) */
   hpRoll?: number;
 
@@ -1420,6 +1476,9 @@ export interface LevelUpChoices {
   /** Subclass chosen */
   subclassChosen?: string;
 
+  /** One option for each new subclass feature menu at this level. */
+  subclassFeatureChoices?: Record<string, string>;
+
   /** Spells learned at this level */
   spellsLearned?: string[];
 
@@ -1431,6 +1490,15 @@ export interface LevelUpChoices {
 
   /** Weapon masteries chosen */
   weaponMasteriesChosen?: string[];
+
+  /** Wizard Spell Mastery: one 1st-level and one 2nd-level spell from the spellbook */
+  spellMasteryChosen?: { first: string; second: string };
+
+  /** Wizard Signature Spells: two 3rd-level spells from the spellbook */
+  signatureSpellsChosen?: string[];
+
+  /** Warlock Mystic Arcanum: one spell of the level granted at this class level */
+  mysticArcanumChosen?: { level: number; slug: string };
 
   /** Eldritch invocations chosen (Warlock) */
   eldritchInvocationsChosen?: string[];

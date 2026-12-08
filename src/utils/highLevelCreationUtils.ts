@@ -8,7 +8,7 @@
 import { FeatureChoice, ClassLevelFeature, ResourceTracker } from '../data/classProgression';
 import { getClassProgression } from './levelUpUtils';
 import { PROFICIENCY_BONUSES, CANTRIPS_KNOWN_BY_CLASS } from '../services/dataService';
-import { SPELL_SLOTS_BY_CLASS } from '../data/spellSlots';
+import { slotsForClass } from '../data/spellSlots';
 
 /**
  * Represents a choice that must be made during high-level character creation
@@ -285,14 +285,15 @@ export function calculateHPForLevel(
  */
 export function calculateSpellProgressionForLevel(
   classSlug: string,
-  targetLevel: number
+  targetLevel: number,
+  edition: '2014' | '2024' = '2014',
 ): {
   spellSlots: Record<string, number>;
   cantripsKnown: number;
   spellsKnown?: number;
   maxSpellLevel: number;
 } | null {
-  const spellSlots = SPELL_SLOTS_BY_CLASS[classSlug]?.[targetLevel];
+  const spellSlots = slotsForClass(classSlug, targetLevel, edition);
   if (!spellSlots) {
     return null; // Not a spellcasting class
   }
@@ -488,7 +489,7 @@ export function requiresSubclass(
  *
  * // Rogue at level 20 (gets extra ASI at level 10)
  * const rogueASI = getASILevelsForCharacter('rogue', '2024', 20);
- * // Returns: [4, 8, 10, 12, 16, 19]  // Rogue has 6 ASIs total
+ * // Returns: [4, 8, 10, 12, 16]  // Level 19 is an Epic Boon, not an ability increase
  * ```
  */
 export function getASILevelsForCharacter(
@@ -505,6 +506,21 @@ export function getASILevelsForCharacter(
   }
 
   return progression.asiLevels.filter(level => level <= targetLevel);
+}
+
+/** Levels whose only choice is a feat, such as the 2024 Artificer Epic Boon. */
+export function featOnlyLevelsForCharacter(
+  classSlug: string,
+  edition: '2014' | '2024',
+  targetLevel: number,
+): number[] {
+  const progression = getClassProgression(classSlug, edition);
+  if (!progression) return [];
+  return progression.features
+    .filter(feature => feature.level <= targetLevel
+      && feature.choices?.some(choice => choice.type === 'feat')
+      && !feature.choices.some(choice => choice.type === 'asi'))
+    .map(feature => feature.level);
 }
 
 /**

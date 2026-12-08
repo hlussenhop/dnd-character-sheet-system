@@ -38,9 +38,11 @@ interface ItemFiltersProps {
   items: LibraryItem[];
   filters: ItemLibraryFilters;
   onChange: (next: ItemLibraryFilters) => void;
+  /** The add-item dialog locks edition to the character, so that control stays off. */
+  showEdition?: boolean;
 }
 
-export const ItemFilters: React.FC<ItemFiltersProps> = ({ items, filters, onChange }) => {
+export const ItemFilters: React.FC<ItemFiltersProps> = ({ items, filters, onChange, showEdition = true }) => {
   const [searchInput, setSearchInput] = useState(filters.search);
   const [open, setOpen] = useState(false);
 
@@ -120,18 +122,20 @@ export const ItemFilters: React.FC<ItemFiltersProps> = ({ items, filters, onChan
               </button>
             ))}
           </FilterGroup>
-          <FilterGroup title="Edition" hint="The rules printing the item comes from">
-            {(['all', '2014', '2024'] as const).map(edition => (
-              <button
-                key={edition}
-                type="button"
-                className={chipClass(filters.edition === edition)}
-                onClick={() => onChange({ ...filters, edition: edition as 'all' | Edition })}
-              >
-                {edition === 'all' ? 'Both editions' : edition}
-              </button>
-            ))}
-          </FilterGroup>
+          {showEdition && (
+            <FilterGroup title="Edition" hint="The rules printing the item comes from">
+              {(['all', '2014', '2024'] as const).map(edition => (
+                <button
+                  key={edition}
+                  type="button"
+                  className={chipClass(filters.edition === edition)}
+                  onClick={() => onChange({ ...filters, edition: edition as 'all' | Edition })}
+                >
+                  {edition === 'all' ? 'Both editions' : edition}
+                </button>
+              ))}
+            </FilterGroup>
+          )}
           <FilterGroup title="Attunement" hint="Magic items that must be attuned">
             <button
               type="button"

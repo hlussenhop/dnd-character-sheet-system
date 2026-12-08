@@ -2,7 +2,10 @@ import React from 'react';
 import { Shield, Sword, Hammer, Languages } from 'lucide-react';
 import { LANGUAGES } from '../../data/languages';
 import { loadClasses, getBackground } from '../../services/dataService';
+import { createSkillRoll } from '../../services/diceService';
+import { useDiceContext } from '../../hooks';
 import { Character } from '../../types/dnd';
+import { hasToolExpertise, toolCheckBonus } from '../../utils/artificer';
 
 interface ProficienciesAndLanguagesProps {
   character: Character;
@@ -11,6 +14,8 @@ interface ProficienciesAndLanguagesProps {
 export const ProficienciesAndLanguages: React.FC<ProficienciesAndLanguagesProps> = ({
   character,
 }) => {
+  const { rollDice } = useDiceContext();
+  const toolBonus = toolCheckBonus(character);
   const classData = React.useMemo(
     () => loadClasses().find(cls => cls.slug === character.classSlug || cls.name === character.class),
     [character.classSlug, character.class]
@@ -92,9 +97,15 @@ export const ProficienciesAndLanguages: React.FC<ProficienciesAndLanguagesProps>
           </div>
           <div className="flex flex-wrap gap-2">
             {toolProficiencies.map((proficiency, index) => (
-              <span key={index} className="px-2 py-1 bg-blue-700 text-theme-primary text-xs rounded">
-                {proficiency}
-              </span>
+              <button
+                key={index}
+                type="button"
+                className="px-2 py-1 bg-blue-700 text-theme-primary text-xs rounded"
+                title={hasToolExpertise(character) ? 'Tool Expertise: rolls 1d20 plus double your proficiency bonus. Add the ability modifier for this check.' : 'Rolls 1d20 plus your proficiency bonus. Add the ability modifier for this check.'}
+                onClick={() => rollDice(createSkillRoll(proficiency, toolBonus))}
+              >
+                {proficiency}{hasToolExpertise(character) ? ' (expertise)' : ''}
+              </button>
             ))}
           </div>
         </div>

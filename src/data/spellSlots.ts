@@ -201,6 +201,42 @@ export const SPELL_SLOTS_BY_CLASS: Record<string, Record<number, number[]>> = {
   },
 };
 
+/** 2024 paladin and ranger slots. Index 0 stays 0; spell levels start at index 1. */
+const HALF_CASTER_SLOTS_2024: Record<number, number[]> = {
+  1: [0, 2, 0, 0, 0, 0, 0, 0, 0],
+  2: [0, 3, 0, 0, 0, 0, 0, 0, 0],
+  3: [0, 3, 0, 0, 0, 0, 0, 0, 0],
+  4: [0, 4, 2, 0, 0, 0, 0, 0, 0],
+  5: [0, 4, 2, 0, 0, 0, 0, 0, 0],
+  6: [0, 4, 3, 0, 0, 0, 0, 0, 0],
+  7: [0, 4, 3, 0, 0, 0, 0, 0, 0],
+  8: [0, 4, 3, 2, 0, 0, 0, 0, 0],
+  9: [0, 4, 3, 2, 0, 0, 0, 0, 0],
+  10: [0, 4, 3, 3, 0, 0, 0, 0, 0],
+  11: [0, 4, 3, 3, 0, 0, 0, 0, 0],
+  12: [0, 4, 3, 3, 1, 0, 0, 0, 0],
+  13: [0, 4, 3, 3, 1, 0, 0, 0, 0],
+  14: [0, 4, 3, 3, 2, 0, 0, 0, 0],
+  15: [0, 4, 3, 3, 2, 0, 0, 0, 0],
+  16: [0, 4, 3, 3, 3, 1, 0, 0, 0],
+  17: [0, 4, 3, 3, 3, 1, 0, 0, 0],
+  18: [0, 4, 3, 3, 3, 2, 0, 0, 0],
+  19: [0, 4, 3, 3, 3, 2, 0, 0, 0],
+  20: [0, 4, 3, 3, 3, 2, 0, 0, 0],
+};
+
+/** Slot row for a class level. 2024 paladin and ranger start casting at level 1. */
+export function slotsForClass(
+  classSlug: string,
+  level: number,
+  edition: '2014' | '2024' = '2014',
+): number[] | undefined {
+  if (edition === '2024' && (classSlug === 'paladin' || classSlug === 'ranger')) {
+    return HALF_CASTER_SLOTS_2024[level];
+  }
+  return SPELL_SLOTS_BY_CLASS[classSlug]?.[level];
+}
+
 // Enhanced spell slot tables with cantrip information
 export interface SpellSlotProgression {
   byLevel?: Record<number, number[]>;  // Level -> [cantrips, 1st, 2nd, ...]

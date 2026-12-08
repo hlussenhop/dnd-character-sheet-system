@@ -100,8 +100,9 @@ describe('leveling into a new class', () => {
     ])
     expect(leveled.spellcasting?.ability).toBe('INT')
     expect(leveled.spellcasting?.spellcastingType).toBe('wizard')
-    expect(leveled.spellcasting?.cantripsKnown).toEqual(['fire-bolt', 'mage-hand', 'light'])
-    expect(leveled.spellcasting?.spellbook).toEqual(['magic-missile', 'shield'])
+    expect(leveled.spellcasting?.cantripsKnown).toEqual(['fire-bolt-2014', 'mage-hand-2014', 'light-2014'])
+    expect(leveled.spellcasting?.spellbook).toEqual(['magic-missile-2014', 'shield-2014'])
+    expect(leveled.spellcasting?.preparedSpells).toEqual(['magic-missile-2014', 'shield-2014'])
     expect(leveled.spellcasting?.spellSlots.slice(0, 3)).toEqual([0, 2, 0])
     expect(leveled.spellcasting?.classCasting).toEqual([
       { classSlug: 'wizard', className: 'Wizard', ability: 'INT', spellcastingType: 'wizard' },
@@ -225,6 +226,58 @@ describe('sheet spell choices', () => {
     expect(saved.spellcasting?.spellsKnown).toEqual(['other-class-spell', ...pick])
     expect(saved.spellcasting?.classSpells?.sorcerer.spells).toEqual(pick)
     expect(characterSpellChoices(saved, 'sorcerer')?.selectedSpells).toEqual(pick)
+  })
+
+  it('shows a spell learned under the other edition slug as chosen', () => {
+    const ranger = create({ classSlug: 'ranger', level: 2, edition: '2014' })
+    const learned = {
+      ...ranger,
+      spellcasting: { ...ranger.spellcasting!, spellsKnown: ['hunters-mark'] },
+    }
+    expect(characterSpellChoices(learned)?.selectedSpells).toContain("hunter's-mark-2014")
+  })
+
+  it('stores a leveled spell as this edition and shows it chosen', () => {
+    const ranger = create({ classSlug: 'ranger', level: 2, edition: '2014' })
+    const leveled = applyLevelUp(ranger, calculateLevelUpData(ranger)!, {
+      hpGained: 4,
+      spellsLearned: ['hunters-mark'],
+    })
+    expect(leveled.spellcasting?.spellsKnown).toContain("hunter's-mark-2014")
+    expect(characterSpellChoices(leveled)?.selectedSpells).toContain("hunter's-mark-2014")
+  })
+
+  it('shows the spells a wizard just added to the spellbook as chosen', () => {
+    const wizard = create({ classSlug: 'wizard', level: 1, edition: '2014', scores: { INT: 16 } })
+    const withBook = {
+      ...wizard,
+      spellcasting: {
+        ...wizard.spellcasting!,
+        spellbook: ['mage-armor'],
+        preparedSpells: ['mage-armor'],
+      },
+    }
+    const leveled = applyLevelUp(withBook, calculateLevelUpData(withBook)!, {
+      hpGained: 4,
+      spellsLearned: ['shield'],
+    })
+    expect(leveled.spellcasting?.spellbook).toEqual(expect.arrayContaining(['mage-armor', 'shield-2014']))
+    expect(leveled.spellcasting?.preparedSpells).toEqual(expect.arrayContaining(['mage-armor', 'shield-2014']))
+    expect(characterSpellChoices(leveled)?.selectedSpells).toEqual(expect.arrayContaining(['shield-2014', 'mage-armor-2014']))
+  })
+
+  it('checks a wizard spell already saved in the book from the last level-up', () => {
+    const wizard = create({ classSlug: 'wizard', level: 2, edition: '2014', scores: { INT: 16 } })
+    const saved = {
+      ...wizard,
+      levelHistory: [{ level: 2, hpGained: 4, timestamp: 't', featuresGained: [], spellsLearned: ['shield'] }],
+      spellcasting: {
+        ...wizard.spellcasting!,
+        spellbook: ['mage-armor', 'shield'],
+        preparedSpells: ['mage-armor'],
+      },
+    }
+    expect(characterSpellChoices(saved)?.selectedSpells).toEqual(expect.arrayContaining(['shield-2014', 'mage-armor-2014']))
   })
 
   it('looks up prepared spells by class slug, not the display name', () => {
@@ -352,5 +405,187 @@ describe('single-class level-up', () => {
   it('offers the 2014 subclass at the class subclass level', () => {
     const fighter = create({ level: 2 })
     expect(calculateLevelUpData(fighter)!.choices.some(choice => choice.type === 'subclass')).toBe(true)
+  })
+})
+
+describe('2014 level-up', () => {
+  it('grants Extra Attack when a fighter reaches level 5', () => {
+    const fighter = create({ classSlug: 'fighter', level: 4 })
+    const data = calculateLevelUpData(fighter)!
+    expect(data.features.map(feature => feature.name)).toContain('Extra Attack')
+    expect(data.features.length).toBeGreaterThan(0)
+    const leveled = applyLevelUp(fighter, data, { hpGained: 6 })
+    expect(leveled.featuresAndTraits.classFeatures).toContain('Extra Attack')
+  })
+
+  it('offers a rogue an ability increase at level 10 and expertise at level 6', () => {
+    const beforeTen = create({ classSlug: 'rogue', level: 9 })
+    const tenth = calculateLevelUpData(beforeTen)!
+    expect(tenth.choices.some(choice => choice.type === 'asi')).toBe(true)
+    expect(tenth.choices.some(choice => choice.type === 'skill-expertise')).toBe(false)
+
+    const beforeSix = create({ classSlug: 'rogue', level: 5 })
+    beforeSix.skills.Stealth.proficient = true
+    beforeSix.skills.Acrobatics.proficient = true
+    const sixth = calculateLevelUpData(beforeSix)!
+    expect(sixth.choices.find(choice => choice.type === 'skill-expertise')?.count).toBe(2)
+    const leveled = applyLevelUp(beforeSix, sixth, { hpGained: 5, expertiseChosen: ['Stealth', 'Acrobatics'] })
+    expect(leveled.expertiseSkills).toEqual(expect.arrayContaining(['Stealth', 'Acrobatics']))
+    expect(leveled.skills.Stealth.expertise).toBe(true)
+  })
+
+  it('adds two wizard spells and no cantrip from level 1 to 2', () => {
+    const wizard = create({ classSlug: 'wizard', level: 1, scores: { INT: 16 } })
+    const spells = calculateLevelUpData(wizard)!.choices.filter(choice => choice.type === 'spells')
+    expect(spells).toEqual([
+      expect.objectContaining({ count: 2, description: expect.stringMatching(/2 wizard spells/i) }),
+    ])
+    expect(spells.some(choice => choice.description.toLowerCase().includes('cantrip'))).toBe(false)
+  })
+
+  it('does not ask a cleric to learn spells at level 2', () => {
+    const cleric = create({ classSlug: 'cleric', level: 1, scores: { WIS: 14 } })
+    const spells = calculateLevelUpData(cleric)!.choices.filter(choice => choice.type === 'spells')
+    expect(spells).toEqual([])
+  })
+
+  it('offers a bard two spells from any class at level 10', () => {
+    const bard = create({ classSlug: 'bard', level: 9, scores: { CHA: 16 } })
+    const secrets = calculateLevelUpData(bard)!.choices.find(choice =>
+      choice.type === 'spells' && choice.description.toLowerCase().includes('any class')
+    )
+    expect(secrets).toEqual(expect.objectContaining({ count: 2 }))
+  })
+
+  it('offers 1 hit point when Constitution would reduce the average below 1', () => {
+    const wizard = create({ classSlug: 'wizard', level: 1, scores: { CON: 1, INT: 16 } })
+    expect(calculateLevelUpData(wizard)!.averageHpGain).toBe(1)
+  })
+
+  it('sets a monk’s ki to the new class level', () => {
+    const monk = create({ classSlug: 'monk', level: 2 })
+    const leveled = applyLevelUp(monk, calculateLevelUpData(monk)!, { hpGained: 5 })
+    expect(leveled.resources?.find(resource => resource.id === 'ki')?.maxUses).toBe(3)
+  })
+})
+
+describe('2024 level-up', () => {
+  const spellChoices = (character: ReturnType<typeof create>) =>
+    calculateLevelUpData(character)!.choices.filter(choice => choice.type === 'spells')
+
+  it('offers 1 hit point when Constitution would reduce the average below 1', () => {
+    const wizard = create({ edition: '2024', classSlug: 'wizard', level: 1, scores: { CON: 1, INT: 16 } })
+    expect(calculateLevelUpData(wizard)!.averageHpGain).toBe(1)
+  })
+
+  it('offers a wizard one cantrip and two spellbook spells from level 3 to 4', () => {
+    const wizard = create({ edition: '2024', classSlug: 'wizard', level: 3, scores: { INT: 16 } })
+    const spells = spellChoices(wizard)
+    expect(spells).toEqual([
+      expect.objectContaining({ count: 1, description: expect.stringMatching(/cantrip/i) }),
+      expect.objectContaining({ count: 2, description: expect.stringMatching(/2 wizard spells/i) }),
+    ])
+    expect(calculateLevelUpData(wizard)!.newCantripsKnown).toBe(4)
+    expect(spells.some(choice => choice.description === 'Learn new spells')).toBe(false)
+  })
+
+  it('does not ask a cleric to learn spells at level 2 and offers a domain at level 3', () => {
+    const cleric = create({ edition: '2024', classSlug: 'cleric', level: 1, scores: { WIS: 14 } })
+    const second = calculateLevelUpData(cleric)!
+    expect(second.choices.filter(choice => choice.type === 'spells')).toEqual([])
+    expect(second.choices.some(choice => choice.type === 'subclass')).toBe(false)
+
+    const domain = calculateLevelUpData(create({ edition: '2024', classSlug: 'cleric', level: 2, scores: { WIS: 14 } }))!
+    expect(domain.choices.some(choice => choice.type === 'subclass')).toBe(true)
+  })
+
+  it('offers a bard one spell from the bard, cleric, druid, or wizard list at level 10', () => {
+    const bard = create({ edition: '2024', classSlug: 'bard', level: 9, scores: { CHA: 16 } })
+    const secrets = spellChoices(bard).find(choice => choice.description.includes('Wizard list'))
+    expect(secrets).toEqual(expect.objectContaining({ count: 1 }))
+  })
+
+  it('offers a bard one spell from any class at level 18', () => {
+    const bard = create({ edition: '2024', classSlug: 'bard', level: 17, scores: { CHA: 16 } })
+    const secrets = spellChoices(bard).find(choice => choice.description.toLowerCase().includes('any class'))
+    expect(secrets).toEqual(expect.objectContaining({ type: 'spells' }))
+  })
+
+  it('offers a fighter an Epic Boon and no ability increase at level 19', () => {
+    const fighter = create({ edition: '2024', classSlug: 'fighter', level: 18 })
+    const choices = calculateLevelUpData(fighter)!.choices
+    expect(choices.some(choice => choice.type === 'feat')).toBe(true)
+    expect(choices.some(choice => choice.type === 'asi')).toBe(false)
+  })
+
+  it('sets barbarian rage uses to the new proficiency bonus', () => {
+    const barbarian = create({ edition: '2024', classSlug: 'barbarian', level: 4 })
+    const leveled = applyLevelUp(barbarian, calculateLevelUpData(barbarian)!, { hpGained: 1 })
+    expect(leveled.resources?.find(resource => resource.id === 'rage')?.maxUses).toBe(3)
+  })
+
+  it('sets a monk’s focus to the new class level', () => {
+    const monk = create({ edition: '2024', classSlug: 'monk', level: 2 })
+    const leveled = applyLevelUp(monk, calculateLevelUpData(monk)!, { hpGained: 5 })
+    const focus = leveled.resources?.find(resource => resource.id === 'ki')
+    expect(focus?.maxUses).toBe(3)
+    expect(focus?.name).toBe("Monk's Focus")
+  })
+
+  it('does not ask a 2024 ranger to learn spells, and still asks a 2014 ranger', () => {
+    const ranger = create({ edition: '2024', classSlug: 'ranger', level: 1, scores: { WIS: 14 } })
+    const leveled = spellChoices(ranger).filter(choice => !choice.description.toLowerCase().includes('cantrip'))
+    expect(leveled).toEqual([])
+
+    const classic = create({ edition: '2014', classSlug: 'ranger', level: 1, scores: { WIS: 14 } })
+    expect(spellChoices(classic).some(choice => choice.type === 'spells')).toBe(true)
+  })
+
+  it('opens class options for a warlock and does not ask them to learn leveled spells', () => {
+    const warlock = create({ edition: '2024', classSlug: 'warlock', level: 1, scores: { CHA: 16 } })
+    const data = calculateLevelUpData(warlock)!
+    expect(getLevelUpSteps(data)).toContain('optional-features')
+    const leveled = data.choices.filter(choice =>
+      choice.type === 'spells' && !choice.description.toLowerCase().includes('cantrip')
+    )
+    expect(leveled).toEqual([])
+  })
+
+  it('saves a level 1 ranger as a prepared caster with a 1st-level slot', () => {
+    const ranger = create({ edition: '2024', classSlug: 'ranger', level: 1, scores: { WIS: 14 } })
+    expect(ranger.spellcasting?.spellcastingType).toBe('prepared')
+    expect(ranger.spellcasting?.spellSlots?.[1] ?? 0).toBeGreaterThan(0)
+  })
+
+  it('uses the 2024 bard spells-known column on the sheet', () => {
+    const bard = create({ edition: '2024', classSlug: 'bard', level: 10, scores: { CHA: 16 } })
+    expect(characterSpellChoices(bard)?.spellLimit).toBe(15)
+    const classic = create({ edition: '2014', classSlug: 'bard', level: 10, scores: { CHA: 16 } })
+    expect(characterSpellChoices(classic)?.spellLimit).toBe(14)
+  })
+
+  it('gives a level 5 barbarian rage uses equal to the proficiency bonus', () => {
+    const barbarian = create({ edition: '2024', classSlug: 'barbarian', level: 5 })
+    expect(barbarian.resources?.find(resource => resource.id === 'rage')?.maxUses).toBe(3)
+  })
+
+  it('keeps both Magical Secrets features when a bard reaches level 18', () => {
+    const bard = create({ edition: '2024', classSlug: 'bard', level: 17, scores: { CHA: 16 } })
+    const leveled = applyLevelUp(bard, calculateLevelUpData(bard)!, { hpGained: 1 })
+    expect(leveled.featuresAndTraits.classFeatures).toContain('Magical Secrets')
+    expect(leveled.featuresAndTraits.classFeatures).toContain('Magical Secrets (18)')
+  })
+
+  it('stores a mystic arcanum without adding it to prepared spells', () => {
+    const warlock = create({ edition: '2024', classSlug: 'warlock', level: 10, scores: { CHA: 16 } })
+    const data = calculateLevelUpData(warlock)!
+    const choice = data.choices.find(item => item.type === 'mystic-arcanum')
+    expect(choice?.description).toMatch(/6th-level/)
+    const leveled = applyLevelUp(warlock, data, {
+      hpGained: 1,
+      mysticArcanumChosen: { level: 6, slug: 'circle-of-death' },
+    })
+    expect(leveled.mysticArcanum).toEqual([{ level: 6, slug: 'circle-of-death' }])
+    expect(leveled.spellcasting?.preparedSpells ?? []).not.toContain('circle-of-death')
   })
 })

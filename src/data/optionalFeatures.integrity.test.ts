@@ -25,9 +25,9 @@ describe('optional feature data', () => {
   it('keeps one record per feature and edition, with the saved fighting-style slugs', () => {
     const slugs = OPTIONAL_FEATURES.map(feature => feature.slug)
     expect(new Set(slugs).size).toBe(slugs.length)
-    expect(OPTIONAL_FEATURES.length).toBe(221)
+    expect(OPTIONAL_FEATURES.length).toBe(274)
     expect(OPTIONAL_FEATURES.filter(feature => feature.edition === '2014').length).toBe(151)
-    expect(OPTIONAL_FEATURES.filter(feature => feature.edition === '2024').length).toBe(70)
+    expect(OPTIONAL_FEATURES.filter(feature => feature.edition === '2024').length).toBe(123)
 
     expect(getOptionalFeature('defense')).toMatchObject({ name: 'Defense', edition: '2014' })
     expect(getOptionalFeature('thrown-weapon-fighting')?.name).toBe('Thrown Weapon Fighting')
@@ -128,7 +128,7 @@ describe('optional feature data', () => {
     } as Character
     const warlockLevelUp = calculateLevelUpData(warlock)!
     expect(warlockLevelUp.optionalFeaturePicks).toBe(true)
-    expect(getLevelUpSteps(warlockLevelUp)).toEqual(['overview', 'hp', 'optional-features', 'confirm'])
+    expect(getLevelUpSteps(warlockLevelUp)).toEqual(['overview', 'hp', 'optional-features', 'features', 'confirm'])
 
     const fighter = { ...warlock, class: 'Fighter', classSlug: 'fighter' }
     expect(calculateLevelUpData(fighter)!.optionalFeaturePicks).toBeFalsy()

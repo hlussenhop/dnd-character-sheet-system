@@ -1,11 +1,12 @@
 // Spell management utilities for character creation and campaign play
 import { SpellcastingType, Class, Character, SpellSelectionData } from '../types/dnd';
 import { getCantripsByClass, getLeveledSpellsByClass, loadClasses, AppSpell, SPELLS_KNOWN_BY_CLASS } from '../services/dataService';
-import { SPELL_SLOT_TABLES } from '../data/spellSlots';
+import { SPELL_SLOT_TABLES, slotsForClass } from '../data/spellSlots';
 import { SPELL_LEARNING_RULES } from '../data/spellLearning';
 import spellcastingTypesData from '../data/spellcastingTypes.json';
 import cantripsData from '../data/cantrips.json';
 import { SPELL_SAVE_DC_BASE, LEVEL_1_PROFICIENCY_BONUS, ABILITY_SCORE_BASE, ABILITY_MODIFIER_DIVISOR } from '../constants/combat';
+import { artificerPreparedLimit } from './artificer';
 
 // Map class slugs to spellcasting types
 const SPELLCASTING_TYPE_MAP: Record<string, SpellcastingType> = spellcastingTypesData.SPELLCASTING_TYPE_MAP as Record<string, SpellcastingType>;
@@ -15,6 +16,13 @@ const SPELLCASTING_TYPE_MAP: Record<string, SpellcastingType> = spellcastingType
  */
 export function getSpellcastingType(classSlug: string): SpellcastingType | null {
   return SPELLCASTING_TYPE_MAP[classSlug] || null;
+}
+
+/** Edition-aware casting type. 2024 ranger and warlock are prepared; the shared map still says known. */
+function castingTypeFor(classSlug: string, edition: '2014' | '2024' = '2014'): SpellcastingType | null {
+  const type = loadClasses(edition).find(cls => cls.slug === classSlug)?.spellcasting?.type;
+  if (type === 'prepared' || type === 'wizard' || type === 'known') return type;
+  return getSpellcastingType(classSlug);
 }
 
 /**
@@ -142,9 +150,18 @@ export function calculateSpellAttackBonus(abilities: Record<string, number>, spe
  * // Returns: 1  (Minimum is always 1, even with negative modifier)
  * ```
  */
-export function getMaxPreparedSpells(abilities: Record<string, number | string>, spellcastingAbility: string, characterLevel: number): number {
+export function getMaxPreparedSpells(
+  abilities: Record<string, number | string>,
+  spellcastingAbility: string,
+  characterLevel: number,
+  classSlug?: string,
+  edition?: '2014' | '2024',
+): number {
   const abilityScore = Number(abilities[spellcastingAbility]) || 0;
   const modifier = Math.floor((abilityScore - 10) / 2);
+  if (classSlug === 'artificer') return artificerPreparedLimit(edition ?? '2014', characterLevel, modifier);
+  if (classSlug === 'ranger' && edition === '2024') return Math.max(1, modifier + Math.floor(characterLevel / 2));
+  if (classSlug === 'paladin' && edition === '2014') return Math.max(1, modifier + Math.floor(characterLevel / 2));
   return Math.max(1, modifier + characterLevel);
 }
 
@@ -222,10 +239,10 @@ export function hasSpellcastingAtLevel(classSlug: string, characterLevel: number
 /**
  * Get available spells for character creation
  */
-export function getAvailableSpellsForCreation(classSlug: string, level: number) {
+export function getAvailableSpellsForCreation(classSlug: string, level: number, edition?: '2014' | '2024') {
   return {
-    cantrips: getCantripsByClass(classSlug),
-    spells: getLeveledSpellsByClass(classSlug, level)
+    cantrips: getCantripsByClass(classSlug, edition),
+    spells: getLeveledSpellsByClass(classSlug, level, edition)
   };
 }
 
@@ -269,29 +286,23 @@ export function areSpellSelectionsComplete(
 /**
  * Get the maximum spell level available for a class at a given character level
  */
-export function getMaxSpellLevel(classSlug: string, characterLevel: number): number {
-  const slotTable = SPELL_SLOT_TABLES[classSlug];
-  if (!slotTable || !slotTable.byLevel || !slotTable.byLevel[characterLevel]) {
-    return 0;
-  }
+export function getMaxSpellLevel(classSlug: string, characterLevel: number, edition: '2014' | '2024' = '2014'): number {
+  const slots = slotsForClass(classSlug, characterLevel, edition) ?? SPELL_SLOT_TABLES[classSlug]?.byLevel?.[characterLevel];
+  if (!slots) return 0;
 
-  const slots = slotTable.byLevel[characterLevel];
   // Slots array: [cantrips, 1st, 2nd, 3rd, 4th, 5th, 6th, 7th, 8th, 9th]
-  // Find the highest spell level with slots available
   for (let i = slots.length - 1; i >= 1; i--) {
-    if (slots[i] > 0) {
-      return i; // Return spell level (1-9)
-    }
+    if (slots[i] > 0) return i;
   }
-  return 0; // No spell slots available
+  return 0;
 }
 
 /**
  * Get all available spell levels for character creation
  * Returns array of available levels [1, 2, 3, etc.]
  */
-export function getAvailableSpellLevels(classSlug: string, characterLevel: number): number[] {
-  const maxLevel = getMaxSpellLevel(classSlug, characterLevel);
+export function getAvailableSpellLevels(classSlug: string, characterLevel: number, edition: '2014' | '2024' = '2014'): number[] {
+  const maxLevel = getMaxSpellLevel(classSlug, characterLevel, edition);
   const levels: number[] = [];
   for (let i = 1; i <= maxLevel; i++) {
     levels.push(i);
@@ -310,18 +321,19 @@ export function offersSpellsAtLevel(
   abilities: Record<string, number> = {},
   extras?: { edition?: string; divineOrder?: string; primalOrder?: string },
 ): boolean {
-  const classData = loadClasses().find(c => c.slug === classSlug);
+  const edition = extras?.edition === '2024' ? '2024' : '2014';
+  const classData = loadClasses(edition).find(c => c.slug === classSlug);
   if (!classData?.spellcasting) return false;
   if (cantripsKnownForCreation(classSlug, level, extras) > 0) return true;
 
-  const type = getSpellcastingType(classSlug);
+  const type = castingTypeFor(classSlug, edition);
   if (type === 'known') {
     const known = (SPELLS_KNOWN_BY_CLASS as Record<string, Record<string, number>>)[classSlug]?.[level];
     return (known ?? classData.spellcasting.spellsKnownOrPrepared) > 0;
   }
-  if ((type === 'prepared' || type === 'wizard') && getAvailableSpellLevels(classSlug, level).length > 0) {
+  if ((type === 'prepared' || type === 'wizard') && getAvailableSpellLevels(classSlug, level, edition).length > 0) {
     if (type === 'wizard') return true;
-    return getMaxPreparedSpells(abilities, classData.spellcasting.ability, level) > 0;
+    return getMaxPreparedSpells(abilities, classData.spellcasting.ability, level, classSlug, edition) > 0;
   }
   return false;
 }
@@ -348,15 +360,15 @@ export function cleanupInvalidSpellSelections(
   abilities: Record<string, number>,
   extras?: { edition?: string; divineOrder?: string; primalOrder?: string },
 ): SpellSelectionData {
-  const allClasses = loadClasses();
-  const selectedClass = allClasses.find(c => c.slug === classSlug);
+  const edition = extras?.edition === '2024' ? '2024' : '2014';
+  const selectedClass = loadClasses(edition).find(c => c.slug === classSlug);
 
   if (!selectedClass?.spellcasting) {
     return spellSelection;
   }
 
   const spellcasting = selectedClass.spellcasting;
-  const spellcastingType = getSpellcastingType(classSlug);
+  const spellcastingType = castingTypeFor(classSlug, edition);
   const updatedSelection = { ...spellSelection };
 
   // Validate cantrips against the same count the creation step requires
@@ -369,7 +381,7 @@ export function cleanupInvalidSpellSelections(
     updatedSelection.knownSpells = (spellSelection.knownSpells || []).slice(0, maxKnownSpells);
   } else if (spellcastingType === 'prepared') {
     // For prepared casters, calculate max prepared spells based on abilities and level
-    const maxPreparedSpells = getMaxPreparedSpells(abilities, spellcasting.ability, level);
+    const maxPreparedSpells = getMaxPreparedSpells(abilities, spellcasting.ability, level, classSlug, extras?.edition === '2024' ? '2024' : '2014');
     updatedSelection.preparedSpells = (spellSelection.preparedSpells || []).slice(0, maxPreparedSpells);
   } else if (spellcastingType === 'wizard') {
     // Validate spellbook (6 spells)
@@ -404,11 +416,13 @@ export function randomSpellSelection(
   const classData = loadClasses(edition).find(c => c.slug === classSlug);
   const empty: SpellSelectionData = { selectedCantrips: [] };
   if (!classData?.spellcasting) return empty;
-  const type = getSpellcastingType(classSlug);
+  const type = castingTypeFor(classSlug, edition);
   const context = { edition, ...extras };
   const cantripCount = cantripsKnownForCreation(classSlug, level, context);
-  const cantrips = draw(getCantripsByClass(classSlug, edition, background, subclassSlug), cantripCount).map(spell => spell.slug);
-  const spells = getAvailableSpellLevels(classSlug, level).flatMap(spellLevel =>
+  const cantripPool = getCantripsByClass(classSlug, edition, background, subclassSlug)
+    .filter(spell => !(classSlug === 'artificer' && edition === '2024' && spell.slug === 'mending'));
+  const cantrips = draw(cantripPool, cantripCount).map(spell => spell.slug);
+  const spells = getAvailableSpellLevels(classSlug, level, edition).flatMap(spellLevel =>
     getLeveledSpellsByClass(classSlug, spellLevel, edition, background, subclassSlug),
   );
   if (type === 'known') {
@@ -417,7 +431,7 @@ export function randomSpellSelection(
     return { selectedCantrips: cantrips, knownSpells: draw(spells, max).map(spell => spell.slug) };
   }
   if (type === 'prepared') {
-    const max = getMaxPreparedSpells(abilities, classData.spellcasting.ability, level);
+    const max = getMaxPreparedSpells(abilities, classData.spellcasting.ability, level, classSlug, edition);
     return { selectedCantrips: cantrips, preparedSpells: draw(spells, max).map(spell => spell.slug) };
   }
   if (type === 'wizard') {
@@ -500,20 +514,21 @@ export function migrateSpellSelectionToCharacter(
   spellSelection: SpellSelectionData,
   classData: Class,
   abilities: Record<string, number>,
-  characterLevel: number = 1
+  characterLevel: number = 1,
+  edition?: '2014' | '2024',
 ): Character['spellcasting'] {
 
-  const spellcastingType = getSpellcastingType(classData.slug);
+  const resolvedEdition = edition ?? '2014';
+  const spellcastingType = castingTypeFor(classData.slug, resolvedEdition);
   if (!spellcastingType || !classData.spellcasting) {
     return undefined;
   }
 
   const spellcasting = classData.spellcasting;
-  const slotRules = SPELL_SLOT_TABLES[classData.slug];
   const learningRules = SPELL_LEARNING_RULES[classData.slug];
 
-  // Get correct spell slots for the character's level
-  const spellSlots = slotRules?.byLevel?.[characterLevel] || spellcasting.spellSlots;
+  // 2024 paladin and ranger have slots at level 1. The shared table does not.
+  const spellSlots = slotsForClass(classData.slug, characterLevel, resolvedEdition) || spellcasting.spellSlots;
 
   const baseSpellcasting = {
     ability: spellcasting.ability,
@@ -526,6 +541,21 @@ export function migrateSpellSelectionToCharacter(
     cantripChoicesByLevel: { [characterLevel]: spellSelection.selectedCantrips.join(',') }
   };
 
+  const chosenSpells = spellSelection.preparedSpells?.length
+    ? spellSelection.preparedSpells
+    : spellSelection.selectedSpells?.length
+      ? spellSelection.selectedSpells
+      : (spellSelection.knownSpells || []);
+
+  // 2024 ranger and warlock prepare the spells they chose. The learning table still says known.
+  if (resolvedEdition === '2024' && (classData.slug === 'ranger' || classData.slug === 'warlock')) {
+    return {
+      ...baseSpellcasting,
+      spellsKnown: [],
+      preparedSpells: chosenSpells,
+    };
+  }
+
   switch (learningRules?.type) {
     case 'known':
       return {
@@ -536,7 +566,7 @@ export function migrateSpellSelectionToCharacter(
     case 'prepared':
       return {
         ...baseSpellcasting,
-        spellsKnown: getLeveledSpellsByClass(classData.slug, characterLevel).map((s: AppSpell) => s.slug),
+        spellsKnown: getLeveledSpellsByClass(classData.slug, characterLevel, edition).map((s: AppSpell) => s.slug),
         preparedSpells: spellSelection.preparedSpells || spellSelection.selectedSpells || []
       };
 

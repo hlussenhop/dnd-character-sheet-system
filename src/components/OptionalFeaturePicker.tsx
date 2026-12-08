@@ -63,6 +63,8 @@ export const OptionalFeaturePicker: React.FC<OptionalFeaturePickerProps> = ({
           .filter(feature => !locked.includes(feature.slug))
         const chosen = selected.filter(slug => ofType(slug, group.featureType, edition))
         const full = chosen.length >= group.known
+        const needsArmor = !!group.oneOf?.length && !chosen.some(slug => group.oneOf?.includes(slug))
+        const armorOnly = needsArmor && chosen.length >= Math.max(0, group.known - 1)
 
         return (
           <section key={group.featureType} className="space-y-3">
@@ -70,6 +72,7 @@ export const OptionalFeaturePicker: React.FC<OptionalFeaturePickerProps> = ({
               <h4 className="text-lg font-bold text-accent-yellow-light">{group.name}</h4>
               <p className="text-sm text-theme-muted">
                 Choose {group.known}. {chosen.length} selected.
+                {group.oneOf?.length ? ' One plan must be armor.' : ''}
               </p>
             </div>
             {options.length < group.known && (
@@ -82,11 +85,12 @@ export const OptionalFeaturePicker: React.FC<OptionalFeaturePickerProps> = ({
                 const isSelected = selected.includes(feature.slug)
                 const isRequired = group.required.includes(feature.slug)
                 const notes = optionalFeatureNotes(feature)
+                const blocked = armorOnly && !group.oneOf?.includes(feature.slug)
                 return (
                   <button
                     key={feature.slug}
                     type="button"
-                    disabled={!isSelected && full && group.known !== 1}
+                    disabled={(!isSelected && full && group.known !== 1) || (!isSelected && blocked)}
                     onClick={() => toggle(feature.slug, group.featureType, group.known, group.required)}
                     className={`p-4 rounded-lg text-left border-2 transition-all disabled:opacity-50 ${
                       isSelected

@@ -4,15 +4,13 @@
  * Learn new spells for spellcasters
  */
 
-import React, { useMemo, useState } from 'react';
+import React, { useState } from 'react';
 import { Character, LevelUpChoices } from '../../../types/dnd';
 import { LevelUpData } from '../../../data/classProgression';
-import { loadPrimarySpells, getBackground, getSubclass, SPELL_DATABASE, AppSpell } from '../../../services/dataService';
+import { getSpellsForClass, SPELL_DATABASE, type AppSpell } from '../../../services/dataService';
 import { SpellBlurb } from '../../SpellBlurb';
-import { SPELL_SLOTS_BY_CLASS } from '../../../data/spellSlots';
+import { slotsForClass } from '../../../data/spellSlots';
 import { getHighestSpellSlotLevel, normalizeSpellSlots } from '../../../utils/spellSlotUtils';
-import { evaluatePredicate } from '../../../rulesEngine/evaluators/predicates';
-import { BaseFacts } from '../../../rulesEngine/types/baseFacts';
 
 interface StepSpellsProps {
   character: Character;
@@ -36,76 +34,26 @@ export const StepSpells: React.FC<StepSpellsProps> = ({
   const [selectedSpells, setSelectedSpells] = useState<string[]>([]);
   const [expandedSpell, setExpandedSpell] = useState<string | null>(null);
 
-  // Build facts for rule-engine based filtering
-  const classSlug = character.class.toLowerCase();
-  const baseClass = classSlug.split('-')[0];
-  const facts = useMemo<BaseFacts>(() => ({
-    level: levelUpData.toLevel,
-    classSlug: baseClass,
-    classLevel: { [baseClass]: levelUpData.toLevel },
-    subclassSlug: character.subclass || undefined,
-    speciesSlug: character.species,
-    lineageSlug: character.selectedSpeciesVariant,
-    backgroundSlug: character.background,
-    edition: character.edition,
-    abilities: {
-      STR: character.abilities?.STR?.score ?? 10,
-      DEX: character.abilities?.DEX?.score ?? 10,
-      CON: character.abilities?.CON?.score ?? 10,
-      INT: character.abilities?.INT?.score ?? 10,
-      WIS: character.abilities?.WIS?.score ?? 10,
-      CHA: character.abilities?.CHA?.score ?? 10
-    },
-    choices: {},
-    equippedArmor: character.equippedArmor,
-    equippedWeapons: character.equippedWeapons || [],
-    equippedItems: character.inventory?.map(item => item.equipmentSlug) || [],
-    conditions: [],
-    tags: [],
-    feats: character.selectedFeats || character.feats || []
-  }), [
-    baseClass,
-    levelUpData.toLevel,
-    character.subclass,
-    character.species,
-    character.selectedSpeciesVariant,
-    character.background,
-    character.edition,
-    character.abilities?.STR?.score,
-    character.abilities?.DEX?.score,
-    character.abilities?.CON?.score,
-    character.abilities?.INT?.score,
-    character.abilities?.WIS?.score,
-    character.abilities?.CHA?.score,
-    character.equippedArmor,
-    character.equippedWeapons,
-    character.inventory,
-    character.selectedFeats,
-    character.feats
-  ]);
-
-  // Load spells for this class via rule-engine predicate (classIs)
-  const allSpells = loadPrimarySpells();
-  const classSpells = useMemo(() => {
-    const subclass = getSubclass(character.subclass);
-    const expanded = new Set([
-      ...(getBackground(character.background)?.expandedSpells ?? []),
-      ...(subclass?.expandedSpells ?? []),
-      ...(subclass?.grantedSpells ?? []).flatMap(grant => grant.slugs),
-    ]);
-    const extras = SPELL_DATABASE.filter(spell => expanded.has(spell.slug) && !allSpells.some(s => s.slug === spell.slug));
-    return [...allSpells, ...extras].filter(spell => {
-      if (!spell.classes) return false;
-      const classList = Array.isArray(spell.classes) ? spell.classes : [spell.classes];
-      const onClass = classList.some(c => c && typeof c === 'string' && c.toLowerCase() === baseClass);
-      const predicate = { type: 'classIs' as const, slug: baseClass };
-      return (onClass || expanded.has(spell.slug)) && evaluatePredicate(predicate, { facts, derived: {} });
-    });
-  }, [allSpells, baseClass, facts, character.background, character.subclass]);
+  const baseClass = character.class.toLowerCase().split('-')[0];
 
   // Get the specific spell choice for this step
   const spellChoices = levelUpData.choices.filter(c => c.type === 'spells');
   const currentSpellChoice = spellChoices[spellChoiceIndex];
+  const spellDescription = (currentSpellChoice?.description ?? '').toLowerCase();
+  const anyClass = spellDescription.includes('any class');
+  const expandedLists = spellDescription.includes('wizard list');
+  const expandedClassNames = new Set(['bard', 'cleric', 'druid', 'wizard']);
+
+  // Same edition and class list the spell sheet uses, so a spell picked here
+  // is the one the sheet later shows as already chosen. Magical Secrets draws from every class.
+  const classSpells = anyClass
+    ? SPELL_DATABASE.filter(spell => spell.source === character.edition)
+    : expandedLists
+      ? SPELL_DATABASE.filter(spell =>
+        spell.source === character.edition
+        && spell.classes.some(name => expandedClassNames.has(name.toLowerCase()))
+      )
+      : getSpellsForClass(baseClass, character.edition, character.background, character.subclass);
 
   if (!currentSpellChoice) {
     return (
@@ -136,7 +84,7 @@ export const StepSpells: React.FC<StepSpellsProps> = ({
 
   // Determine the highest spell level the character can cast at the new level
   const rawSlotsAtNewLevel =
-    SPELL_SLOTS_BY_CLASS[baseClass]?.[levelUpData.toLevel] ||
+    slotsForClass(baseClass, levelUpData.toLevel, character.edition) ||
     character.spellcasting?.spellSlots ||
     [];
   const normalizedSlots = normalizeSpellSlots(baseClass, rawSlotsAtNewLevel);
@@ -154,9 +102,10 @@ export const StepSpells: React.FC<StepSpellsProps> = ({
   const availableSpells = classSpells.filter(spell => {
     // Filter by spell level based on choice type
     if (isCantripChoice && spell.level !== 0) return false;
+    if (isCantripChoice && character.edition === '2024' && (character.classSlug || character.class).toLowerCase() === 'artificer' && spell.slug === 'mending') return false;
     if (!isCantripChoice) {
-      if (spell.level === 0) return false;
-      if (maxSpellLevel > 0 && spell.level > maxSpellLevel) return false;
+      if (spell.level === 0 && !anyClass && !expandedLists) return false;
+      if (spell.level > 0 && maxSpellLevel > 0 && spell.level > maxSpellLevel) return false;
     }
 
     const spellcasting = character.spellcasting;

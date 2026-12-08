@@ -32,19 +32,21 @@ import { CharacterEditModal } from './components/CharacterEditModal';
 import { RestingScreen } from './components/RestingScreen';
 import { generateUUID, DiceRoll } from './services/diceService';
 import { getFeatureDescription } from './utils/featureDescriptions';
-import { subclassFeatureDescription } from './utils/subclassCatalog';
+import { describeCharacterSubclassFeature } from './utils/subclassCatalog';
 import { findOptionalFeatureByName } from './utils/optionalFeatures';
-import { loadEquipment, loadFeatures, getSubclassesByClass, PROFICIENCY_BONUSES, getModifier, SPELL_SLOTS_BY_CLASS, AppSubclass } from './services/dataService';
+import { loadEquipment, loadFeatures, getSubclassesByClass, PROFICIENCY_BONUSES, getModifier, slotsForClass, AppSubclass } from './services/dataService';
+import { getMagicItemIndexSync } from './services/magicItems';
+import { spellScrollIndex } from './utils/spellScrolls';
+import { addMagicItem, magicAcBonus, withMagicAcChange } from './utils/magicItemInventory';
 import { mergePackLines } from './utils/equipmentMatching';
 import { getAllCharacters, addCharacter, deleteCharacter, updateCharacter } from './services/dbService';
 import { resetResources } from './utils/resourceUtils';
-import { magicAcBonus } from './utils/magicItemInventory';
-import { equippedShieldBonus, equipmentForSlug } from './utils/customItems';
+import { addCustomItem, equippedShieldBonus, equipmentForSlug } from './utils/customItems';
 import { APP_VERSION } from './version';
 // REFACTORED: Language utilities moved to languageUtils.ts for the wizard
 // Still used here in main App for character sheet display - can be removed once main app is refactored
 
-import { Ability, Character, CharacterCreationData, Equipment, EquippedItem, Feature, Monster, UserMonster, Edition } from './types/dnd';
+import { Ability, Character, CharacterCreationData, CustomItem, Equipment, EquippedItem, Feature, Monster, UserMonster, Edition } from './types/dnd';
 
 import { useDiceContext } from './hooks';
 import { TabNavigation, TabId } from './components/TabNavigation';
@@ -53,7 +55,8 @@ import { normalizeCharacter, asList, asNumberList } from './utils/normalizeChara
 import { findClassData, formatClassSummary, pactMagicSlots, primaryClassSlug, removeMulticlassLevel, restoreHitDice, slotsRecoverOnShortRest, spendHitDice } from './utils/multiclass';
 import { normalizeSpellSlots } from './utils/spellSlotUtils';
 import { refreshDerivedStats } from './utils/derivedStats';
-import { undoLevelUpRecord } from './utils/levelUpUtils';
+import { classFeatureDescription, undoLevelUpRecord } from './utils/levelUpUtils';
+import { ensureArtificerResources, regainArtificerOnShortRest } from './utils/artificer';
 import type { LevelUpRecord } from './data/classProgression';
 
 const AccountPanel = lazy(() => import('./components/AccountPanel').then(module => ({ default: module.AccountPanel })));
@@ -235,7 +238,7 @@ const App: React.FC = () => {
     const featureName = typeof feature === 'string' ? feature : feature.name;
 
     const subclassText = selectedCharacter
-      ? subclassFeatureDescription(selectedCharacter.classSlug, selectedCharacter.subclass, featureName)
+      ? describeCharacterSubclassFeature(selectedCharacter, featureName)
       : undefined;
     if (subclassText) {
       setFeatureModal({ name: featureName, description: subclassText, source: 'Subclass' });
@@ -260,6 +263,12 @@ const App: React.FC = () => {
         setFeatureModal({ name: featureName, ...featureDesc });
       } else if (optional?.description) {
         setFeatureModal({ name: featureName, description: optional.description, source: optional.source });
+      } else if (selectedCharacter && classFeatureDescription(selectedCharacter.classSlug ?? '', selectedCharacter.edition, featureName)) {
+        setFeatureModal({
+          name: featureName,
+          description: classFeatureDescription(selectedCharacter.classSlug ?? '', selectedCharacter.edition, featureName) ?? '',
+          source: 'Class',
+        });
       } else {
         setFeatureModal({ name: featureName, description: 'No description available for this feature.' });
       }
@@ -511,6 +520,7 @@ const App: React.FC = () => {
         hitDice: restoreHitDice(rested),
         actionSurgeUsed: 0,
       };
+      ensureArtificerResources(updatedCharacter);
       updatedCharacter = resetResources(updatedCharacter, 'long-rest');
 
       if (updatedCharacter.spellcasting) {
@@ -563,6 +573,8 @@ const App: React.FC = () => {
       hitPoints: newHP,
       hitDice,
     }, 'short-rest');
+    ensureArtificerResources(updatedCharacter);
+    updatedCharacter = regainArtificerOnShortRest(updatedCharacter);
 
     const casting = updatedCharacter.spellcasting;
     const pactRestored = casting
@@ -680,7 +692,7 @@ const App: React.FC = () => {
     };
 
     if (lowered.spellcasting) {
-      const slots = normalizeSpellSlots(classSlug, SPELL_SLOTS_BY_CLASS[classSlug]?.[newLevel]);
+      const slots = normalizeSpellSlots(classSlug, slotsForClass(classSlug, newLevel, character.edition));
       const used = asNumberList(lowered.spellcasting.usedSpellSlots);
       lowered.spellcasting = {
         ...lowered.spellcasting,
@@ -922,8 +934,42 @@ const App: React.FC = () => {
     }
   }, [characters, recalculateAC]);
 
-  const handleAddItem = useCallback(async (characterId: string, equipmentSlug: string, quantity: number = 1) => {
+  const handleAddItem = useCallback(async (characterId: string, equipmentSlug: string, quantity: number = 1, customItem?: CustomItem) => {
+    if (customItem) {
+      await new Promise<void>((resolve) => {
+        setCharacters(prev => {
+          const character = prev.find(c => c.id === characterId);
+          if (!character) return prev;
+          const next = addCustomItem(character, customItem, quantity);
+          updateCharacter(next).catch(() => {});
+          resolve();
+          return prev.map(c => c.id === characterId ? next : c);
+        });
+      });
+      return;
+    }
     const equipment = EQUIPMENT_DATABASE.find(eq => eq.slug === equipmentSlug);
+    const magic = !equipment && (
+      getMagicItemIndexSync()?.some(item => item.slug === equipmentSlug)
+      || spellScrollIndex().some(item => item.slug === equipmentSlug)
+    );
+    if (!equipment && !magic) return;
+
+    if (magic) {
+      await new Promise<void>((resolve) => {
+        setCharacters(prev => {
+          const character = prev.find(c => c.id === characterId);
+          if (!character) return prev;
+          let next = character;
+          for (let i = 0; i < quantity; i++) next = addMagicItem(next, equipmentSlug);
+          next = withMagicAcChange(character, next, getMagicItemIndexSync());
+          updateCharacter(next).catch(() => {});
+          resolve();
+          return prev.map(c => c.id === characterId ? next : c);
+        });
+      });
+      return;
+    }
     if (!equipment) return;
 
     // Use functional state updates so multiple rapid calls accumulate correctly
@@ -1442,6 +1488,7 @@ const App: React.FC = () => {
               isOpen={cantripModalState.isOpen}
               onClose={() => setCantripModalState({ isOpen: false, characterId: null, characterClass: null })}
               characterClass={cantripModalState.characterClass!}
+              edition={character.edition}
               knownCantrips={character.spellcasting.cantripsKnown}
               onCantripSelected={handleCantripSelected}
             />

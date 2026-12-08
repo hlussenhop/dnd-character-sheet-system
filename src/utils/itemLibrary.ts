@@ -50,6 +50,13 @@ const COPPER_PER_UNIT: Record<string, number> = {
   pp: 1000,
 };
 
+/** A copper total as the largest coin that divides it evenly. */
+export const formatCopperPrice = (cp: number): string => {
+  if (cp % 100 === 0) return `${cp / 100} gp`;
+  if (cp % 10 === 0) return `${cp / 10} sp`;
+  return `${cp} cp`;
+};
+
 /** A printed coin price, in copper. Unpriced items stay out of a gold filter. */
 export const priceInCopper = (cost: { quantity: number; unit: string } | undefined): number | null => {
   if (!cost || !Number.isFinite(cost.quantity)) return null;
@@ -113,6 +120,13 @@ export const magicLibraryItems = (items: Array<Omit<MagicItem, 'description'>>):
   }));
 
 const rarityRank = (item: LibraryItem): number => RARITY_RANK[item.rarity.toLowerCase()] ?? 99;
+
+/** Name, category, rarity, and source search, limited to one edition. */
+export const searchEditionLibrary = (items: LibraryItem[], query: string, edition: Edition): LibraryItem[] => {
+  const trimmed = query.trim();
+  if (!trimmed) return [];
+  return filterLibraryItems(items, { ...EMPTY_ITEM_FILTERS, search: trimmed, edition });
+};
 
 export const filterLibraryItems = (items: LibraryItem[], filters: ItemLibraryFilters): LibraryItem[] => {
   const query = filters.search.trim().toLowerCase();

@@ -162,18 +162,29 @@ const exactNameMatch: EquipmentMatchStrategy = {
   }
 };
 
+const normalizeWords = (text: string) =>
+  text.toLowerCase().replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
+
+/** Catalog kinds that flavor text should never resolve to ("a small stone" is not a gem). */
+const NOT_STARTING_GEAR = new Set(['Treasure', 'Mount', 'Vehicle', 'Tack and Harness', 'Mounts and Vehicles', 'Trade Goods']);
+
 /**
  * Strategy 3: Partial name match
- * Handles variations like "Chain Mail" vs "chain-mail"
+ * The longest catalog name that appears as whole words in the text,
+ * e.g. "Dark common clothes including a hood" is Common Clothes.
  */
 const partialNameMatch: EquipmentMatchStrategy = {
   name: 'Partial Name Match',
   match: (itemName: string) => {
-    const normalizedSearch = itemName.toLowerCase().replace(/[^a-z0-9\s]/g, '');
-    return getEquipmentDatabase().find(eq => {
-      const normalizedEq = eq.name.toLowerCase().replace(/[^a-z0-9\s]/g, '');
-      return normalizedEq.includes(normalizedSearch) || normalizedSearch.includes(normalizedEq);
-    }) || null;
+    const search = ` ${normalizeWords(itemName)} `;
+    let best: Equipment | null = null;
+    for (const eq of getEquipmentDatabase()) {
+      if (NOT_STARTING_GEAR.has(eq.equipment_category)) continue;
+      const name = normalizeWords(eq.name);
+      if (name.length < 3 || !search.includes(` ${name} `)) continue;
+      if (!best || name.length > normalizeWords(best.name).length) best = eq;
+    }
+    return best;
   }
 };
 
@@ -198,8 +209,8 @@ const nameMappingMatch: EquipmentMatchStrategy = {
 const MATCHING_STRATEGIES: EquipmentMatchStrategy[] = [
   exactSlugMatch,
   exactNameMatch,
+  nameMappingMatch,
   partialNameMatch,
-  nameMappingMatch
 ];
 
 /**
@@ -230,14 +241,16 @@ const MATCHING_STRATEGIES: EquipmentMatchStrategy[] = [
  * // Returns: null
  * ```
  */
-/** A pack should be the edition the character is using, when that printing exists. */
-function packForEdition(found: Equipment, edition?: Edition): Equipment {
-  if (!edition || !/pack$/i.test(found.name.trim())) return found;
+/** The printing from the character's edition, when one exists. A pack prefers the record with its kit. */
+function preferEdition(found: Equipment, edition?: Edition): Equipment {
+  if (!edition) return found;
   const year = edition === '2024' ? 2024 : 2014;
   const sameYear = getEquipmentDatabase().filter(
     eq => eq.name.toLowerCase() === found.name.toLowerCase() && eq.year === year,
   );
-  return sameYear.find(eq => eq.contents && eq.contents.length > 0) ?? sameYear[0] ?? found;
+  if (sameYear.length === 0) return found;
+  return sameYear.find(eq => eq.contents && eq.contents.length > 0)
+    ?? (sameYear.includes(found) ? found : sameYear[0]);
 }
 
 export function findEquipmentByName(itemName: string, edition?: Edition): Equipment | null {
@@ -245,7 +258,7 @@ export function findEquipmentByName(itemName: string, edition?: Edition): Equipm
   for (const strategy of MATCHING_STRATEGIES) {
     const result = strategy.match(itemName);
     if (result) {
-      return packForEdition(result, edition);
+      return preferEdition(result, edition);
     }
   }
 
@@ -406,11 +419,15 @@ export function mergePackLines(current: PackLine[], added: PackLine[]): PackLine
  * Anything else is granted as its own row.
  */
 export function rowsForNamedGear(
-  item: { name: string; quantity: number; contents?: PackContentLine[] },
+  item: { name: string; quantity: number; slug?: string; contents?: PackContentLine[] },
   edition?: Edition,
 ): EquippedItem[] {
-  const pack = findEquipmentByName(item.name, edition);
+  const bySlug = item.slug ? getEquipmentDatabase().find(eq => eq.slug === item.slug) : undefined;
+  const pack = bySlug ?? findEquipmentByName(item.name, edition);
   const count = item.quantity || 1;
+  if (bySlug && !bySlug.contents?.length && !item.contents) {
+    return [{ equipmentSlug: bySlug.slug, quantity: count, equipped: false }];
+  }
   if (pack?.contents?.length || item.contents?.length) {
     const source: PackLine[] = item.contents?.length
       ? item.contents.flatMap(line => line.slug ? [{
@@ -442,7 +459,7 @@ export function rowsForNamedGear(
 /** Add starting gear to an inventory list, stacking a second copy of the same item. */
 export function addStartingGear(
   inventory: EquippedItem[],
-  item: { name: string; quantity: number; contents?: PackContentLine[] },
+  item: { name: string; quantity: number; slug?: string; contents?: PackContentLine[] },
   edition?: Edition,
 ): void {
   rowsForNamedGear(item, edition).forEach(row => {
@@ -454,4 +471,104 @@ export function addStartingGear(
     existing.quantity += row.quantity;
     if (row.contents) existing.contents = mergePackLines(existing.contents ?? [], row.contents);
   });
+}
+
+const GAMING_SET = /dice|card|dragonchess|ante/i;
+
+const TOOL_KINDS: Record<string, (eq: Equipment) => boolean> = {
+  "artisan's tools": eq => eq.equipment_category === "Artisan's Tools",
+  'gaming set': eq => eq.equipment_category === 'Gaming Sets' || (eq.equipment_category === 'Tools' && GAMING_SET.test(eq.name)),
+  'musical instrument': eq => eq.equipment_category === 'Musical Instruments' || (eq.equipment_category === 'Tools' && !GAMING_SET.test(eq.name)),
+};
+
+/** "Gaming set", "Artisan's Tools (same as above)": the kind of tool the background's proficiency names. */
+const GENERIC_TOOL = /^(?:one type of )?(artisan'?s tools|gaming set|musical instrument)\b/i;
+
+/** "Clothes, Traveler's" reads as "Traveler's Clothes". */
+const uncomma = (name: string) => {
+  const parts = name.split(/,\s*/);
+  return parts.length === 2 ? `${parts[1]} ${parts[0]}` : name;
+};
+
+const singular = (word: string) => {
+  if (/ies$/i.test(word)) return [word.replace(/ies$/i, 'y')];
+  if (/(ch|sh|s|x)es$/i.test(word)) return [word.replace(/es$/i, ''), word.replace(/s$/i, '')];
+  if (/s$/i.test(word) && !/ss$/i.test(word)) return [word.replace(/s$/i, '')];
+  return [];
+};
+
+/** The name as printed, with the comma flipped and the counted noun made singular or plural. */
+const nameVariants = (name: string): string[] => {
+  const out = new Set<string>();
+  [name, uncomma(name)].forEach(base => {
+    out.add(base);
+    const words = base.split(' ');
+    const ofAt = words.findIndex(word => word.toLowerCase() === 'of');
+    const nounAt = ofAt > 0 ? ofAt - 1 : words.length - 1;
+    singular(words[nounAt]).forEach(form => out.add([...words.slice(0, nounAt), form, ...words.slice(nounAt + 1)].join(' ')));
+    out.add(`${base}s`);
+  });
+  return [...out];
+};
+
+function exactGear(name: string, edition?: Edition): Equipment | undefined {
+  const wanted = name.toLowerCase();
+  const year = edition === '2024' ? 2024 : edition === '2014' ? 2014 : undefined;
+  const hits = getEquipmentDatabase().filter(eq =>
+    eq.name.toLowerCase() === wanted || uncomma(eq.name).toLowerCase() === wanted,
+  );
+  return hits.find(eq => eq.year === year && eq.contents?.length)
+    ?? hits.find(eq => eq.year === year)
+    ?? hits[0];
+}
+
+export interface BackgroundGearLine {
+  /** The catalog item, or undefined for flavor items like "Insignia of rank". */
+  equipment?: Equipment;
+  name: string;
+  quantity: number;
+}
+
+/**
+ * One line of a background's equipment list: "Dagger (2)", "Clothes, Traveler's",
+ * "Artisan's Tools (same as above)". A generic tool resolves to the tool proficiency it refers to.
+ */
+export function matchBackgroundGear(raw: string, edition?: Edition, toolProficiencies: string[] = []): BackgroundGearLine {
+  let name = raw.trim();
+  let quantity = 1;
+  // "(3)", "(3 flasks)", "(9 sheets)"; "(50 feet)" is a length, not a count
+  const counted = /^(.*\S)\s*\((\d+)(?: (?!feet|foot|ft|lb|pounds?)[^)]*)?\)$/i.exec(name);
+  if (counted) {
+    name = counted[1];
+    quantity = Number(counted[2]);
+  }
+  const leading = /^(\d+)\s+(.+)$/.exec(name);
+  if (leading) {
+    quantity *= Number(leading[1]);
+    name = leading[2];
+  }
+
+  const generic = GENERIC_TOOL.exec(name);
+  if (generic) {
+    const isKind = TOOL_KINDS[generic[1].toLowerCase().replace("artisans", "artisan's")];
+    for (const tool of toolProficiencies) {
+      const equipment = exactGear(tool, edition) ?? findEquipmentByName(tool, edition) ?? undefined;
+      if (equipment && isKind?.(equipment)) return { equipment, name: equipment.name, quantity };
+    }
+    return { name, quantity };
+  }
+
+  const bare = name.replace(/\s*\([^)]*\)\s*$/, '').trim();
+  // "Holy Symbol (reliquary)", "Arcane Focus (Crystal or Wand)": the named kind
+  const kind = /\(([^()]+?)(?: or [^()]*)?\)$/.exec(name)?.[1] ?? '';
+  for (const candidate of [...nameVariants(name), ...(kind ? nameVariants(kind) : []), ...nameVariants(bare)]) {
+    const equipment = exactGear(candidate, edition);
+    if (equipment) return { equipment, name: equipment.name, quantity };
+  }
+  const mapped = nameMappingMatch.match(bare) ?? partialNameMatch.match(bare);
+  if (mapped) {
+    const equipment = preferEdition(mapped, edition);
+    return { equipment, name: equipment.name, quantity };
+  }
+  return { name, quantity };
 }

@@ -2,11 +2,13 @@ import React, { useState, useMemo } from 'react';
 import { XCircle } from 'lucide-react';
 import { getCantripsByClass } from '../utils/srdLoader';
 import { SpellBlurb } from './SpellBlurb';
+import { Edition } from '../types/dnd';
 
 interface ChooseCantripModalProps {
   isOpen: boolean;
   onClose: () => void;
   characterClass: string;
+  edition: Edition;
   knownCantrips: string[];
   onCantripSelected: (cantripSlug: string) => void;
 }
@@ -15,15 +17,16 @@ export const ChooseCantripModal: React.FC<ChooseCantripModalProps> = ({
   isOpen,
   onClose,
   characterClass,
+  edition,
   knownCantrips,
   onCantripSelected,
 }) => {
   const [selectedCantrip, setSelectedCantrip] = useState<string | null>(null);
 
   const availableCantrips = useMemo(() => {
-    const allCantrips = getCantripsByClass(characterClass);
+    const allCantrips = getCantripsByClass(characterClass, edition);
     return allCantrips.filter(cantrip => !knownCantrips.includes(cantrip.slug));
-  }, [characterClass, knownCantrips]);
+  }, [characterClass, edition, knownCantrips]);
 
   if (!isOpen) {
     return null;

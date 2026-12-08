@@ -1,6 +1,13 @@
 {
   "starting_wealth": [
     {
+      "class_id": "artificer",
+      "dice_count": 5,
+      "dice_sides": 4,
+      "multiplier": 10,
+      "average_gp": 125
+    },
+    {
       "class_id": "barbarian",
       "dice_count": 2,
       "dice_sides": 4,

@@ -1,66 +1,7 @@
-import { QuickStartItem, ShopItem } from '../types/equipment';
-import { loadQuickStartEquipment, loadStartingWealthRules, loadNewPlayerShop, loadEquipment } from './dataService';
+import { ShopItem } from '../types/equipment';
+import { loadStartingWealthRules, loadNewPlayerShop, loadEquipment } from './dataService';
 import { Equipment } from '../types/dnd';
 import { log } from '../utils/logger';
-
-/**
- * Generate quick start equipment for a character based on class and background
- */
-export function generateQuickStartEquipment(
-  classSlug: string,
-  backgroundName: string
-): {
-  items: QuickStartItem[];
-  currency: { gp: number; sp: number; cp: number };
-} {
-  const presets = loadQuickStartEquipment();
-
-  // Get class preset (handle subclasses by using base class)
-  const baseClassSlug = classSlug.split('-')[0];
-  const classPreset = presets.classes[baseClassSlug] || presets.classes[classSlug];
-
-  // Get background preset (normalize background name)
-  const normalizedBgName = backgroundName.toLowerCase().replace(/\s+/g, '_').replace(/['"]/g, '');
-  const backgroundPreset = presets.backgrounds[normalizedBgName];
-
-  // Merge equipment from class and background
-  const allItems = [
-    ...(classPreset?.items || []),
-    ...(backgroundPreset?.items || [])
-  ];
-
-  // Merge currency
-  const currency = {
-    gp: (classPreset?.currency?.gp || 0) + (backgroundPreset?.currency?.gp || 0),
-    sp: (classPreset?.currency?.sp || 0) + (backgroundPreset?.currency?.sp || 0),
-    cp: (classPreset?.currency?.cp || 0) + (backgroundPreset?.currency?.cp || 0)
-  };
-
-  return {
-    items: mergeEquipmentItems(allItems),
-    currency
-  };
-}
-
-/**
- * Merge equipment items, combining duplicates by increasing quantity
- */
-function mergeEquipmentItems(items: QuickStartItem[]): QuickStartItem[] {
-  const merged = new Map<string, QuickStartItem>();
-
-  for (const item of items) {
-    const key = `${item.equipmentSlug}-${item.equipped ? 'equipped' : 'unequipped'}-${item.slot || 'none'}`;
-
-    if (merged.has(key)) {
-      const existing = merged.get(key)!;
-      existing.quantity += item.quantity;
-    } else {
-      merged.set(key, { ...item });
-    }
-  }
-
-  return Array.from(merged.values());
-}
 
 /**
  * Roll starting wealth for a character class

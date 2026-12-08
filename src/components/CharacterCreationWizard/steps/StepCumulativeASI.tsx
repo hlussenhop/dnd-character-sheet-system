@@ -8,7 +8,7 @@
 import React, { useState, useMemo } from 'react';
 import { ArrowRight, ArrowLeft, TrendingUp, Award, Plus, Minus } from 'lucide-react';
 import { StepProps } from '../types/wizard.types';
-import { getASILevelsForCharacter } from '../../../utils/highLevelCreationUtils';
+import { featOnlyLevelsForCharacter, getASILevelsForCharacter } from '../../../utils/highLevelCreationUtils';
 import { AbilityName, Feat, FeatChoiceMap } from '../../../types/dnd';
 import { getAvailableFeatsForCharacter } from '../../../utils/featUtils';
 import { getFeatChoiceSections } from '../../../utils/featGrantUtils';
@@ -34,13 +34,15 @@ export const StepCumulativeASI: React.FC<StepProps> = ({
   const edition = data.edition || '2024';
 
   const asiLevels = getASILevelsForCharacter(classSlug, edition, targetLevel);
+  const featOnly = new Set(featOnlyLevelsForCharacter(classSlug, edition, targetLevel));
+  const choiceLevels = [...new Set([...asiLevels, ...featOnly])].sort((a, b) => a - b);
 
   const [currentASIIndex, setCurrentASIIndex] = useState(0);
   const [choiceFeat, setChoiceFeat] = useState<Feat | null>(null);
 
   // Initialize choices based on ASI levels
   const [choices, setChoices] = useState<ASIChoice[]>(() => {
-    return asiLevels.map(level => {
+    return choiceLevels.map(level => {
       const saved = data.cumulativeASI?.find(choice => choice.level === level);
       const allocated = Object.values(saved?.asiAllocations ?? {}).reduce((sum, points) => sum + points, 0);
       if (saved?.type === 'asi' && saved.asiAllocations && allocated === 2) {
@@ -62,7 +64,7 @@ export const StepCumulativeASI: React.FC<StepProps> = ({
       }
       return {
         level,
-        type: 'asi',
+        type: featOnly.has(level) ? 'feat' : 'asi',
         asiAllocations: { STR: 0, DEX: 0, CON: 0, INT: 0, WIS: 0, CHA: 0 },
       };
     });
@@ -72,7 +74,7 @@ export const StepCumulativeASI: React.FC<StepProps> = ({
   const availableFeats = useMemo(() => {
     const currentChoice = choices[currentASIIndex];
     if (currentChoice?.type === 'feat') {
-      return getAvailableFeatsForCharacter(FEAT_DATABASE, {
+      const feats = getAvailableFeatsForCharacter(FEAT_DATABASE, {
         level: data.level,
         classSlug: data.classSlug,
         abilities: data.abilities,
@@ -80,11 +82,13 @@ export const StepCumulativeASI: React.FC<StepProps> = ({
         speciesSlug: data.speciesSlug,
         selectedLineage: data.selectedLineage
       }, 'asi');
+      const epicOnly = featOnlyLevelsForCharacter(classSlug, edition, targetLevel).includes(currentChoice.level);
+      return epicOnly ? feats.filter(feat => feat.category === 'epic_boon') : feats;
     }
     return [];
-  }, [choices, currentASIIndex, data.level, data.classSlug, data.abilities, data.edition, data.speciesSlug, data.selectedLineage]);
+  }, [choices, currentASIIndex, classSlug, edition, targetLevel, data.level, data.classSlug, data.abilities, data.edition, data.speciesSlug, data.selectedLineage]);
 
-  if (asiLevels.length === 0) {
+  if (choiceLevels.length === 0) {
     // No ASI levels, skip this step
     nextStep();
     return null;
@@ -178,7 +182,7 @@ export const StepCumulativeASI: React.FC<StepProps> = ({
   };
 
   const handleNext = () => {
-    if (currentASIIndex < asiLevels.length - 1) {
+    if (currentASIIndex < choiceLevels.length - 1) {
       setCurrentASIIndex(currentASIIndex + 1);
     } else {
       // Save all ASI choices and proceed
@@ -206,13 +210,13 @@ export const StepCumulativeASI: React.FC<StepProps> = ({
           Ability Score Improvement
         </h3>
         <p className="text-theme-tertiary">
-          Level {currentChoice?.level} ({currentASIIndex + 1} of {asiLevels.length})
+          Level {currentChoice?.level} ({currentASIIndex + 1} of {choiceLevels.length})
         </p>
       </div>
 
       {/* Progress Indicator */}
       <div className="flex items-center justify-center gap-2">
-        {asiLevels.map((_, index) => (
+        {choiceLevels.map((_, index) => (
           <div
             key={index}
             className={`h-2 rounded-full transition-all ${
@@ -227,8 +231,8 @@ export const StepCumulativeASI: React.FC<StepProps> = ({
       </div>
 
       {/* Type Selection */}
-      <div className="grid grid-cols-2 gap-4">
-        <button
+      <div className={`grid gap-4 ${featOnly.has(currentChoice?.level ?? 0) ? 'grid-cols-1' : 'grid-cols-2'}`}>
+        {!featOnly.has(currentChoice?.level ?? 0) && <button
           onClick={() => handleTypeChange('asi')}
           className={`p-6 rounded-lg border-2 transition-all ${
             currentChoice?.type === 'asi'
@@ -245,7 +249,7 @@ export const StepCumulativeASI: React.FC<StepProps> = ({
               Increase 2 abilities by +1 each, or 1 ability by +2
             </div>
           </div>
-        </button>
+        </button>}
 
         <button
           onClick={() => handleTypeChange('feat')}
@@ -258,7 +262,7 @@ export const StepCumulativeASI: React.FC<StepProps> = ({
           <div className="text-center">
             <Award className={`w-8 h-8 mx-auto mb-2 ${currentChoice?.type === 'feat' ? 'text-white' : 'text-accent-gold'}`} />
             <div className={`font-bold text-lg ${currentChoice?.type === 'feat' ? 'text-white' : 'text-theme-text'}`}>
-              Take a Feat
+              {featOnly.has(currentChoice?.level ?? 0) ? 'Epic Boon' : 'Take a Feat'}
             </div>
             <div className={`text-sm mt-1 ${currentChoice?.type === 'feat' ? 'text-gray-200' : 'text-theme-tertiary'}`}>
               Gain a special ability or feature

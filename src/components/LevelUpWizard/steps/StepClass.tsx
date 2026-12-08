@@ -18,6 +18,7 @@ import {
   multiclassOptions,
   multiclassProficiencies,
 } from '../../../utils/multiclass';
+import { ARTISAN_TOOL_NAMES } from '../../../utils/artificer';
 
 interface StepClassProps {
   character: Character;
@@ -66,7 +67,11 @@ export const StepClass: React.FC<StepClassProps> = ({
   const pickedSkills = choices.multiclassSkills ?? [];
   const skillsNeeded = Math.min(gained?.skills ?? 0, skillOptions.length);
   const instrumentNeeded = (gained?.instruments ?? 0) > 0 && instrumentOptions.length > 0;
-  const ready = !isNewClass || (pickedSkills.length === skillsNeeded && (!instrumentNeeded || Boolean(choices.multiclassInstrument)));
+  const toolsNeeded = selectedClassSlug === 'artificer' && isNewClass ? 1 : 0;
+  const pickedTools = choices.artisanTools ?? [];
+  const ownedTools = new Set((character.proficiencies?.tools ?? []).map(tool => tool.toLowerCase()));
+  const ready = (!isNewClass || (pickedSkills.length === skillsNeeded && (!instrumentNeeded || Boolean(choices.multiclassInstrument))))
+    && pickedTools.length >= toolsNeeded;
 
   const toggleSkill = (skill: SkillName) => {
     if (pickedSkills.includes(skill)) {
@@ -178,6 +183,32 @@ export const StepClass: React.FC<StepClassProps> = ({
                       }`}
                     >
                       {skillLabel(skill)}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {toolsNeeded > 0 && (
+            <div>
+              <div className="text-sm font-semibold text-theme-primary mb-2">
+                Choose {toolsNeeded} artisan's tool{toolsNeeded === 1 ? '' : 's'} ({pickedTools.length} / {toolsNeeded})
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {ARTISAN_TOOL_NAMES.filter(tool => tool !== "Tinker's Tools" && !ownedTools.has(tool.toLowerCase())).map(tool => {
+                  const picked = pickedTools.includes(tool);
+                  return (
+                    <button
+                      key={tool}
+                      type="button"
+                      onClick={() => updateChoices({
+                        artisanTools: picked ? pickedTools.filter(item => item !== tool) : [...pickedTools, tool],
+                      })}
+                      disabled={!picked && pickedTools.length >= toolsNeeded}
+                      className={`px-3 py-1 rounded-full text-sm border disabled:opacity-50 ${picked ? 'bg-accent-red text-white border-accent-red' : 'bg-theme-primary text-theme-primary border-theme-primary'}`}
+                    >
+                      {tool}
                     </button>
                   );
                 })}

@@ -5,6 +5,8 @@ import { missingBackgroundPicks } from '../../../utils/backgroundUtils';
 import { isVariantChoiceRequired, hasValidVariantSelection } from '../../../utils/speciesVariantUtils';
 import { getSpeciesAbilityRules, getAbilityChoiceSelection, validateAbilityChoice } from '../../../utils/speciesAbilityUtils';
 import { getMissingSpeciesChoices } from '../../../utils/speciesGrantUtils';
+import { creationArtisanToolsMissing } from '../../../utils/artificer';
+import { missingSubclassFeatureChoices } from '../../../utils/subclassCatalog';
 
 export const useStepValidation = (stepIndex: number, data: CharacterCreationData) => {
   const validateStep1 = (data: CharacterCreationData): ValidationResult => {
@@ -94,6 +96,12 @@ export const useStepValidation = (stepIndex: number, data: CharacterCreationData
     const missing = [];
 
     if (!data.classSlug) missing.push("Class selection");
+    const artisanTools = creationArtisanToolsMissing(data);
+    if (artisanTools > 0) missing.push(artisanTools === 1 ? "Artisan's tool" : `${artisanTools} artisan's tools`);
+    if (data.classSlug && data.subclassSlug) {
+      missingSubclassFeatureChoices(data.classSlug, data.subclassSlug, data.level, data.subclassFeatureChoices)
+        .forEach(name => missing.push(`${name} option`));
+    }
 
     return {
       isComplete: missing.length === 0,

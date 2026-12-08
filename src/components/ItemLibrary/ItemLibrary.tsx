@@ -10,6 +10,7 @@ import {
   magicLibraryItems,
   type ItemLibraryFilters,
 } from '../../utils/itemLibrary';
+import { spellScrollIndex } from '../../utils/spellScrolls';
 import { GearDetail } from './GearDetail';
 import { ItemCard } from './ItemCard';
 import { ItemFilters } from './ItemFilters';
@@ -22,10 +23,12 @@ export const ItemLibrary: React.FC = () => {
   const [page, setPage] = useState({ key: '', extra: 0 });
   const [selected, setSelected] = useState<{ kind: 'gear' | 'magic'; slug: string } | null>(null);
 
+  const scrolls = useMemo(() => magicLibraryItems(spellScrollIndex()), []);
   const catalog = useMemo(() => {
     const gear = gearLibraryItems(loadEquipment());
-    return magicIndex ? [...gear, ...magicLibraryItems(magicIndex)] : gear;
-  }, [magicIndex]);
+    const magic = magicIndex ? magicLibraryItems(magicIndex) : [];
+    return [...gear, ...magic, ...scrolls];
+  }, [magicIndex, scrolls]);
 
   const filtered = useMemo(() => filterLibraryItems(catalog, filters), [catalog, filters]);
   const filterKey = JSON.stringify(filters);

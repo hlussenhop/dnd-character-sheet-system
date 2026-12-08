@@ -437,10 +437,11 @@ export const CharacterEditForm: React.FC<CharacterEditFormProps> = ({
     const level = character && multiclassed ? character.level : formData.level;
     const proficiencyBonus = Math.floor((level - 1) / 4) + 2;
     const spellcasting = sameClass && character?.spellcasting
-      ? keepEditedSpellcasting(character.spellcasting, formData.spellcasting, classSlug, level, character.level)
+      ? keepEditedSpellcasting(character.spellcasting, formData.spellcasting, classSlug, level, character.level, character.edition)
       : buildCompleteSpellcasting(formData.spellcasting, {
           class: classSlug,
           level,
+          edition: formData.edition,
           abilities: formData.abilities,
           proficiencyBonus,
         });

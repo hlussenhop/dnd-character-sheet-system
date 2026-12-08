@@ -110,6 +110,14 @@ describe('Data Service Functions', () => {
       expect(wizard2014.every(s => s.source === '2014')).toBe(true);
       expect(wizard2024.every(s => s.source === '2024')).toBe(true);
     });
+
+    it('keeps a background spell list on the character edition', () => {
+      const spells = getSpellsForClass('wizard', '2024', 'azorius-functionary');
+      const slugs = spells.map(spell => spell.slug);
+      expect(spells.every(spell => spell.source === '2024')).toBe(true);
+      expect(slugs).not.toContain('command-2014');
+      expect(slugs).toContain('command');
+    });
   });
 
   describe('Proficiency Functions', () => {

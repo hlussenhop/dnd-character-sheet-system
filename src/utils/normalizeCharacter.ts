@@ -1,4 +1,4 @@
-import type { Character } from '../types/dnd';
+import type { Character, CharacterNote } from '../types/dnd';
 
 /** Firebase turns an empty array into `{}` and a sparse array into an object. Both crash `.map`. */
 export function asList<T>(value: unknown): T[] {
@@ -34,6 +34,20 @@ export function asNumberList(value: unknown): number[] {
 const listOrSame = <T>(value: T[] | undefined): T[] | undefined =>
   value === undefined ? undefined : asList<T>(value);
 
+/** Saved 2024 rangers and warlocks were stored as known casters. They prepare spells. */
+function repairPreparedCaster(character: Character, spell: NonNullable<Character['spellcasting']>): NonNullable<Character['spellcasting']> {
+  const slug = (character.classSlug || character.class || '').toLowerCase();
+  if (character.edition !== '2024' || (slug !== 'ranger' && slug !== 'warlock')) return spell;
+  if (spell.spellcastingType !== 'known') return spell;
+  const prepared = asList<string>(spell.preparedSpells);
+  const known = asList<string>(spell.spellsKnown);
+  return {
+    ...spell,
+    spellcastingType: 'prepared',
+    preparedSpells: prepared.length > 0 ? prepared : known,
+  };
+}
+
 /** Put list fields back into arrays so the sheet can render a character that just round-tripped through the cloud. */
 export function normalizeCharacter(character: Character): Character {
   const features = character.featuresAndTraits;
@@ -45,6 +59,8 @@ export function normalizeCharacter(character: Character): Character {
     languages: listOrSame(character.languages),
     expertiseSkills: listOrSame(character.expertiseSkills),
     weaponMastery: listOrSame(character.weaponMastery),
+    signatureSpells: listOrSame(character.signatureSpells),
+    mysticArcanum: character.mysticArcanum === undefined ? undefined : asList(character.mysticArcanum),
     eldritchInvocations: listOrSame(character.eldritchInvocations),
     optionalFeatures: listOrSame(character.optionalFeatures),
     damageResistances: listOrSame(character.damageResistances),
@@ -58,6 +74,11 @@ export function normalizeCharacter(character: Character): Character {
     conditions: listOrSame(character.conditions),
     resources: listOrSame(character.resources),
     levelHistory: listOrSame(character.levelHistory),
+    notes: character.notes === undefined ? undefined : asList<CharacterNote>(character.notes).map(note => ({
+      id: typeof note?.id === 'string' && note.id ? note.id : crypto.randomUUID(),
+      title: typeof note?.title === 'string' ? note.title : '',
+      body: typeof note?.body === 'string' ? note.body : '',
+    })),
     classes: listOrSame(character.classes),
     hitDice: character.hitDice ?? {
       current: character.level || 1,
@@ -81,7 +102,7 @@ export function normalizeCharacter(character: Character): Character {
         }
       : features,
     spellcasting: spell
-      ? {
+      ? repairPreparedCaster(character, {
           ...spell,
           cantripsKnown: asList(spell.cantripsKnown),
           spellsKnown: listOrSame(spell.spellsKnown),
@@ -97,7 +118,7 @@ export function normalizeCharacter(character: Character): Character {
                 { cantrips: asList<string>(record?.cantrips), spells: asList<string>(record?.spells) },
               ]))
             : spell.classSpells,
-        }
+        })
       : spell,
     srdFeatures: srd
       ? {

@@ -33,6 +33,29 @@ type TraitSpellConfig = {
   spellcastingAbility: 'STR' | 'DEX' | 'CON' | 'INT' | 'WIS' | 'CHA';
 };
 
+const spellLabel = (slug: string) => SPELL_DATABASE.find(spell => spell.slug === slug)?.name ?? slug;
+
+/** Spell Mastery, Signature Spells, and Mystic Arcanum are stored off the prepared list. */
+const SavedCastingPicks: React.FC<{ character: Character }> = ({ character }) => {
+  const mastery = character.spellMastery;
+  const signatures = character.signatureSpells ?? [];
+  const arcana = character.mysticArcanum ?? [];
+  if (!mastery && signatures.length === 0 && arcana.length === 0) return null;
+  return (
+    <div className="space-y-1 text-sm text-theme-primary">
+      {mastery && (
+        <p>Spell Mastery: {spellLabel(mastery.first)}, {spellLabel(mastery.second)}</p>
+      )}
+      {signatures.length > 0 && (
+        <p>Signature Spells: {signatures.map(spellLabel).join(', ')}</p>
+      )}
+      {arcana.length > 0 && (
+        <p>Mystic Arcanum: {arcana.map(pick => `${pick.level} ${spellLabel(pick.slug)}`).join(', ')}</p>
+      )}
+    </div>
+  );
+};
+
 const TRAIT_SPELL_MAP: Record<string, TraitSpellConfig[]> = {
   'Infernal Legacy': [
     { spellSlug: 'thaumaturgy', minLevel: 1, rechargeType: 'at-will', spellcastingAbility: 'CHA' },
@@ -142,6 +165,7 @@ const buildSpellEntries = (character: Character, traitSpells: ReturnType<typeof 
     }
     if (types.has('prepared') || types.has('wizard')) {
       asList<string>(casting.preparedSpells).forEach(slug => add(slug, 'class'));
+      asList<string>(casting.alwaysPrepared).forEach(slug => add(slug, 'class', 'Always prepared'));
     }
     asList<FeatGrantedSpell>(casting.featGrantedSpells).forEach(featSpell => {
       const recharge = featSpell.rechargeType === 'at-will' ? 'At will' : `${featSpell.usesPerDay || 1}/long rest`;
@@ -251,6 +275,7 @@ export const SpellcastingSection: React.FC<SpellcastingSectionProps> = ({
     classLevelOf(character, classSlug) || character.level,
     asNumberList(character.spellcasting?.spellSlots),
     multiclassSpellSlots(character),
+    character.edition,
   );
   const usedSpellSlots = asNumberList(character.spellcasting?.usedSpellSlots);
   const slotsAt = (level: number) => spellSlots[level] ?? 0;
@@ -293,7 +318,7 @@ export const SpellcastingSection: React.FC<SpellcastingSectionProps> = ({
         limit !== null ? `${leveledCount(character.spellcasting?.preparedSpells)} / ${limit} prepared` : '',
       ].filter(Boolean).join(' · ')
     : limit !== null
-    ? `${classSpells.filter(entry => entry.spell.level > 0).length} / ${limit} prepared`
+    ? `${leveledCount(character.spellcasting?.preparedSpells)} / ${limit} prepared`
     : character.spellcasting?.spellcastingType === 'known'
       ? `${classSpells.filter(entry => entry.spell.level === 0).length} cantrips · ${classSpells.filter(entry => entry.spell.level > 0).length} spells`
       : `${entries.filter(entry => entry.source !== 'spellbook' || entry.spell.ritual).length} spells`;
@@ -501,7 +526,7 @@ export const SpellcastingSection: React.FC<SpellcastingSectionProps> = ({
         )}
       </div>
 
-
+      <SavedCastingPicks character={character} />
 
       {activeChoices && (
         <SpellChoiceModal

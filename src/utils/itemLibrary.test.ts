@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { EMPTY_ITEM_FILTERS, filterLibraryItems, type LibraryItem } from './itemLibrary';
+import { EMPTY_ITEM_FILTERS, filterLibraryItems, searchEditionLibrary, type LibraryItem } from './itemLibrary';
 
 const items: LibraryItem[] = [
   { slug: 'candle', kind: 'gear', name: 'Candle', edition: '2014', source: 'PHB', category: 'Adventuring Gear', rarity: '', attunement: false, summary: '1 cp', costCp: 1 },
@@ -28,6 +28,13 @@ describe('filterLibraryItems', () => {
       .toEqual([]);
     expect(filterLibraryItems(items, { ...EMPTY_ITEM_FILTERS, maxGold: 50 }).map(item => item.slug))
       .toEqual(['candle', 'dagger', 'dagger-2024', 'staff-of-power']);
+  });
+
+  it('searches the whole catalog and keeps the character edition', () => {
+    expect(searchEditionLibrary(items, 'dagger', '2024').map(item => item.slug)).toEqual(['dagger-2024']);
+    expect(searchEditionLibrary(items, 'bag', '2014').map(item => item.slug)).toEqual(['bag-of-holding']);
+    expect(searchEditionLibrary(items, 'bag', '2024')).toEqual([]);
+    expect(searchEditionLibrary(items, '   ', '2014')).toEqual([]);
   });
 
   it('sorts magic items by rarity and leaves gear after them', () => {

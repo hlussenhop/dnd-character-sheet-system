@@ -1,0 +1,161 @@
+{
+  "2014": {
+    "barbarian": [
+      { "desc": "(a) a greataxe or (b) any martial melee weapon", "options": [[{ "slug": "greataxe-2014" }], [{ "pick": "martial-melee-weapon" }]] },
+      { "desc": "(a) two handaxes or (b) any simple weapon", "options": [[{ "slug": "handaxe-2014", "qty": 2 }], [{ "pick": "simple-weapon" }]] },
+      { "desc": "An explorer's pack and four javelins", "options": [[{ "slug": "explorers-pack" }, { "slug": "javelin-2014", "qty": 4 }]] }
+    ],
+    "bard": [
+      { "desc": "(a) a rapier, (b) a longsword, or (c) any simple weapon", "options": [[{ "slug": "rapier-2014" }], [{ "slug": "longsword-2014" }], [{ "pick": "simple-weapon" }]] },
+      { "desc": "(a) a diplomat's pack or (b) an entertainer's pack", "options": [[{ "slug": "diplomats-pack" }], [{ "slug": "entertainers-pack" }]] },
+      { "desc": "(a) a lute or (b) any other musical instrument", "options": [[{ "slug": "lute-2014" }], [{ "pick": "musical-instrument" }]] },
+      { "desc": "Leather armor and a dagger", "options": [[{ "slug": "leather-armor-2014" }, { "slug": "dagger-2014" }]] }
+    ],
+    "cleric": [
+      { "desc": "(a) a mace or (b) a warhammer (if proficient)", "options": [[{ "slug": "mace-2014" }], [{ "slug": "warhammer-2014" }]] },
+      { "desc": "(a) scale mail, (b) leather armor, or (c) chain mail (if proficient)", "options": [[{ "slug": "scale-mail-2014" }], [{ "slug": "leather-armor-2014" }], [{ "slug": "chain-mail-2014" }]] },
+      { "desc": "(a) a light crossbow and 20 bolts or (b) any simple weapon", "options": [[{ "slug": "light-crossbow-2014" }, { "slug": "crossbow-bolt", "qty": 20 }], [{ "pick": "simple-weapon" }]] },
+      { "desc": "(a) a priest's pack or (b) an explorer's pack", "options": [[{ "slug": "priests-pack-2014" }], [{ "slug": "explorers-pack" }]] },
+      { "desc": "A shield and a holy symbol", "options": [[{ "slug": "shield-2014" }, { "pick": "holy-symbol" }]] }
+    ],
+    "druid": [
+      { "desc": "(a) a wooden shield or (b) any simple weapon", "options": [[{ "slug": "shield-2014", "name": "Wooden Shield" }], [{ "pick": "simple-weapon" }]] },
+      { "desc": "(a) a scimitar or (b) any simple melee weapon", "options": [[{ "slug": "scimitar-2014" }], [{ "pick": "simple-melee-weapon" }]] },
+      { "desc": "Leather armor, an explorer's pack, and a druidic focus", "options": [[{ "slug": "leather-armor-2014" }, { "slug": "explorers-pack" }, { "pick": "druidic-focus" }]] }
+    ],
+    "fighter": [
+      { "desc": "(a) chain mail or (b) leather armor, longbow, and 20 arrows", "options": [[{ "slug": "chain-mail-2014" }], [{ "slug": "leather-armor-2014" }, { "slug": "longbow-2014" }, { "slug": "arrow", "qty": 20 }]] },
+      { "desc": "(a) a martial weapon and a shield or (b) two martial weapons", "options": [[{ "pick": "martial-weapon" }, { "slug": "shield-2014" }], [{ "pick": "martial-weapon" }, { "pick": "martial-weapon" }]] },
+      { "desc": "(a) a light crossbow and 20 bolts or (b) two handaxes", "options": [[{ "slug": "light-crossbow-2014" }, { "slug": "crossbow-bolt", "qty": 20 }], [{ "slug": "handaxe-2014", "qty": 2 }]] },
+      { "desc": "(a) a dungeoneer's pack or (b) an explorer's pack", "options": [[{ "slug": "dungeoneers-pack" }], [{ "slug": "explorers-pack" }]] }
+    ],
+    "monk": [
+      { "desc": "(a) a shortsword or (b) any simple weapon", "options": [[{ "slug": "shortsword-2014" }], [{ "pick": "simple-weapon" }]] },
+      { "desc": "(a) a dungeoneer's pack or (b) an explorer's pack", "options": [[{ "slug": "dungeoneers-pack" }], [{ "slug": "explorers-pack" }]] },
+      { "desc": "10 darts", "options": [[{ "slug": "dart-2014", "qty": 10 }]] }
+    ],
+    "paladin": [
+      { "desc": "(a) a martial weapon and a shield or (b) two martial weapons", "options": [[{ "pick": "martial-weapon" }, { "slug": "shield-2014" }], [{ "pick": "martial-weapon" }, { "pick": "martial-weapon" }]] },
+      { "desc": "(a) five javelins or (b) any simple melee weapon", "options": [[{ "slug": "javelin-2014", "qty": 5 }], [{ "pick": "simple-melee-weapon" }]] },
+      { "desc": "(a) a priest's pack or (b) an explorer's pack", "options": [[{ "slug": "priests-pack-2014" }], [{ "slug": "explorers-pack" }]] },
+      { "desc": "Chain mail and a holy symbol", "options": [[{ "slug": "chain-mail-2014" }, { "pick": "holy-symbol" }]] }
+    ],
+    "ranger": [
+      { "desc": "(a) scale mail or (b) leather armor", "options": [[{ "slug": "scale-mail-2014" }], [{ "slug": "leather-armor-2014" }]] },
+      { "desc": "(a) two shortswords or (b) two simple melee weapons", "options": [[{ "slug": "shortsword-2014", "qty": 2 }], [{ "pick": "simple-melee-weapon" }, { "pick": "simple-melee-weapon" }]] },
+      { "desc": "(a) a dungeoneer's pack or (b) an explorer's pack", "options": [[{ "slug": "dungeoneers-pack" }], [{ "slug": "explorers-pack" }]] },
+      { "desc": "A longbow and a quiver of 20 arrows", "options": [[{ "slug": "longbow-2014" }, { "slug": "quiver-2014" }, { "slug": "arrow", "qty": 20 }]] }
+    ],
+    "rogue": [
+      { "desc": "(a) a rapier or (b) a shortsword", "options": [[{ "slug": "rapier-2014" }], [{ "slug": "shortsword-2014" }]] },
+      { "desc": "(a) a shortbow and quiver of 20 arrows or (b) a shortsword", "options": [[{ "slug": "shortbow-2014" }, { "slug": "quiver-2014" }, { "slug": "arrow", "qty": 20 }], [{ "slug": "shortsword-2014" }]] },
+      { "desc": "(a) a burglar's pack, (b) a dungeoneer's pack, or (c) an explorer's pack", "options": [[{ "slug": "burglars-pack-2014" }], [{ "slug": "dungeoneers-pack" }], [{ "slug": "explorers-pack" }]] },
+      { "desc": "Leather armor, two daggers, and thieves' tools", "options": [[{ "slug": "leather-armor-2014" }, { "slug": "dagger-2014", "qty": 2 }, { "slug": "thieves-tools-2014" }]] }
+    ],
+    "sorcerer": [
+      { "desc": "(a) a light crossbow and 20 bolts or (b) any simple weapon", "options": [[{ "slug": "light-crossbow-2014" }, { "slug": "crossbow-bolt", "qty": 20 }], [{ "pick": "simple-weapon" }]] },
+      { "desc": "(a) a component pouch or (b) an arcane focus", "options": [[{ "slug": "component-pouch-2014" }], [{ "pick": "arcane-focus" }]] },
+      { "desc": "(a) a dungeoneer's pack or (b) an explorer's pack", "options": [[{ "slug": "dungeoneers-pack" }], [{ "slug": "explorers-pack" }]] },
+      { "desc": "Two daggers", "options": [[{ "slug": "dagger-2014", "qty": 2 }]] }
+    ],
+    "warlock": [
+      { "desc": "(a) a light crossbow and 20 bolts or (b) any simple weapon", "options": [[{ "slug": "light-crossbow-2014" }, { "slug": "crossbow-bolt", "qty": 20 }], [{ "pick": "simple-weapon" }]] },
+      { "desc": "(a) a component pouch or (b) an arcane focus", "options": [[{ "slug": "component-pouch-2014" }], [{ "pick": "arcane-focus" }]] },
+      { "desc": "(a) a scholar's pack or (b) a dungeoneer's pack", "options": [[{ "slug": "scholars-pack-2014" }], [{ "slug": "dungeoneers-pack" }]] },
+      { "desc": "Leather armor, any simple weapon, and two daggers", "options": [[{ "slug": "leather-armor-2014" }, { "pick": "simple-weapon" }, { "slug": "dagger-2014", "qty": 2 }]] }
+    ],
+    "wizard": [
+      { "desc": "(a) a quarterstaff or (b) a dagger", "options": [[{ "slug": "quarterstaff-2014" }], [{ "slug": "dagger-2014" }]] },
+      { "desc": "(a) a component pouch or (b) an arcane focus", "options": [[{ "slug": "component-pouch-2014" }], [{ "pick": "arcane-focus" }]] },
+      { "desc": "(a) a scholar's pack or (b) an explorer's pack", "options": [[{ "slug": "scholars-pack-2014" }], [{ "slug": "explorers-pack" }]] },
+      { "desc": "A spellbook", "options": [[{ "slug": "spellbook" }]] }
+    ],
+    "artificer": [
+      { "desc": "Any two simple weapons", "options": [[{ "pick": "simple-weapon" }, { "pick": "simple-weapon" }]] },
+      { "desc": "A light crossbow and 20 bolts", "options": [[{ "slug": "light-crossbow-2014" }, { "slug": "crossbow-bolt", "qty": 20 }]] },
+      { "desc": "(a) studded leather armor or (b) scale mail", "options": [[{ "slug": "studded-leather-armor-2014" }], [{ "slug": "scale-mail-2014" }]] },
+      { "desc": "Thieves' tools and a dungeoneer's pack", "options": [[{ "slug": "thieves-tools-2014" }, { "slug": "dungeoneers-pack" }]] }
+    ]
+  },
+  "2024": {
+    "barbarian": [
+      { "desc": "Choose A or B", "options": [
+        [{ "slug": "greataxe" }, { "slug": "handaxe", "qty": 4 }, { "slug": "explorers-pack-2024" }, { "gp": 15 }],
+        [{ "gp": 75 }]
+      ] }
+    ],
+    "bard": [
+      { "desc": "Choose A or B", "options": [
+        [{ "slug": "leather-armor" }, { "slug": "dagger", "qty": 2 }, { "pick": "musical-instrument" }, { "slug": "entertainers-pack-2024" }, { "gp": 19 }],
+        [{ "gp": 90 }]
+      ] }
+    ],
+    "cleric": [
+      { "desc": "Choose A or B", "options": [
+        [{ "slug": "chain-shirt" }, { "slug": "shield" }, { "slug": "mace" }, { "pick": "holy-symbol" }, { "slug": "priests-pack" }, { "gp": 7 }],
+        [{ "gp": 110 }]
+      ] }
+    ],
+    "druid": [
+      { "desc": "Choose A or B", "options": [
+        [{ "slug": "leather-armor" }, { "slug": "shield" }, { "slug": "sickle" }, { "pick": "druidic-focus" }, { "slug": "explorers-pack-2024" }, { "slug": "herbalism-kit" }, { "gp": 9 }],
+        [{ "gp": 50 }]
+      ] }
+    ],
+    "fighter": [
+      { "desc": "Choose A, B, or C", "options": [
+        [{ "slug": "chain-mail" }, { "slug": "greatsword" }, { "slug": "flail" }, { "slug": "javelin", "qty": 8 }, { "slug": "dungeoneer-pack" }, { "gp": 4 }],
+        [{ "slug": "studded-leather-armor" }, { "slug": "scimitar" }, { "slug": "shortsword" }, { "slug": "longbow" }, { "slug": "arrow-2024", "qty": 20 }, { "slug": "quiver" }, { "slug": "dungeoneer-pack" }, { "gp": 11 }],
+        [{ "gp": 155 }]
+      ] }
+    ],
+    "monk": [
+      { "desc": "Choose A or B", "options": [
+        [{ "slug": "spear" }, { "slug": "dagger", "qty": 5 }, { "pick": "artisan-tool-or-instrument" }, { "slug": "explorers-pack-2024" }, { "gp": 11 }],
+        [{ "gp": 50 }]
+      ] }
+    ],
+    "paladin": [
+      { "desc": "Choose A or B", "options": [
+        [{ "slug": "chain-mail" }, { "slug": "shield" }, { "slug": "longsword" }, { "slug": "javelin", "qty": 6 }, { "pick": "holy-symbol" }, { "slug": "priests-pack" }, { "gp": 9 }],
+        [{ "gp": 150 }]
+      ] }
+    ],
+    "ranger": [
+      { "desc": "Choose A or B", "options": [
+        [{ "slug": "studded-leather-armor" }, { "slug": "scimitar" }, { "slug": "shortsword" }, { "slug": "longbow" }, { "slug": "arrow-2024", "qty": 20 }, { "slug": "quiver" }, { "slug": "sprig-of-mistletoe" }, { "slug": "explorers-pack-2024" }, { "gp": 7 }],
+        [{ "gp": 150 }]
+      ] }
+    ],
+    "rogue": [
+      { "desc": "Choose A or B", "options": [
+        [{ "slug": "leather-armor" }, { "slug": "dagger", "qty": 2 }, { "slug": "shortsword" }, { "slug": "shortbow" }, { "slug": "arrow-2024", "qty": 20 }, { "slug": "quiver" }, { "slug": "thieves-tools" }, { "slug": "burglars-pack" }, { "gp": 8 }],
+        [{ "gp": 100 }]
+      ] }
+    ],
+    "sorcerer": [
+      { "desc": "Choose A or B", "options": [
+        [{ "slug": "spear" }, { "slug": "dagger", "qty": 2 }, { "slug": "crystal" }, { "slug": "dungeoneer-pack" }, { "gp": 28 }],
+        [{ "gp": 50 }]
+      ] }
+    ],
+    "warlock": [
+      { "desc": "Choose A or B", "options": [
+        [{ "slug": "leather-armor" }, { "slug": "sickle" }, { "slug": "dagger", "qty": 2 }, { "slug": "orb" }, { "slug": "book", "name": "Book (occult lore)" }, { "slug": "scholars-pack" }, { "gp": 15 }],
+        [{ "gp": 100 }]
+      ] }
+    ],
+    "wizard": [
+      { "desc": "Choose A or B", "options": [
+        [{ "slug": "dagger", "qty": 2 }, { "slug": "quarterstaff" }, { "slug": "robe" }, { "slug": "spellbook" }, { "slug": "scholars-pack" }, { "gp": 5 }],
+        [{ "gp": 55 }]
+      ] }
+    ],
+    "artificer": [
+      { "desc": "Choose A or B", "options": [
+        [{ "slug": "studded-leather-armor" }, { "slug": "dagger" }, { "slug": "thieves-tools" }, { "slug": "tinkers-tools" }, { "slug": "dungeoneer-pack" }, { "gp": 16 }],
+        [{ "gp": 150 }]
+      ] }
+    ]
+  }
+}

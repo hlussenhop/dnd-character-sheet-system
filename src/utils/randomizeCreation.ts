@@ -22,9 +22,9 @@ import {
   randomizeLanguages,
   randomizePersonality,
   randomizeSpecies,
-  randomizeStartingEquipment,
   FEAT_DATABASE,
 } from '../services/dataService'
+import { randomizeStartingEquipment } from './startingEquipment'
 import { backgroundFeatSlug, randomBackgroundPicks, toSkillName } from './backgroundUtils'
 import { randomFeatChoices } from './featGrantUtils'
 import { generateName } from './nameGenerator'
@@ -270,7 +270,7 @@ export function randomizeEntireCharacter(
     classAndSkills.subclassSlug,
     { divineOrder: level1.divineOrder, primalOrder: level1.primalOrder },
   )
-  const equipment = randomizeStartingEquipment(classAndSkills.classSlug, backgroundSlug, edition)
+  const equipment = randomizeStartingEquipment(classAndSkills.classSlug, edition)
 
   return {
     alignment: identity.alignment,

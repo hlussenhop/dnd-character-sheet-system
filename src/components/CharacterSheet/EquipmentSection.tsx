@@ -1,6 +1,6 @@
 import React from 'react';
 import { Box, Plus, Settings, Sparkles } from 'lucide-react';
-import { Character, Equipment } from '../../types/dnd';
+import { Character, CustomItem, Equipment } from '../../types/dnd';
 import { loadEquipment } from '../../services/dataService';
 import { EquipmentModal } from './EquipmentModal';
 import { EquipmentManagerModal } from './EquipmentManagerModal';
@@ -26,6 +26,7 @@ import {
   withWeaponCustomization,
 } from '../../utils/weaponAttack';
 import { useMagicItemIndex } from '../../hooks/useMagicItemIndex';
+import { spellScrollIndex } from '../../utils/spellScrolls';
 import {
   addMagicItem,
   attunedItemCount,
@@ -35,6 +36,7 @@ import {
   setGearAttunement,
   withMagicAcChange,
 } from '../../utils/magicItemInventory';
+import { compareInventoryRows, InventoryOrder } from '../../utils/inventoryOrder';
 import {
   armorAcText,
   armorCustomization,
@@ -49,7 +51,7 @@ interface EquipmentSectionProps {
   onEquipArmor: (characterId: string, armorSlug: string) => void;
   onEquipWeapon: (characterId: string, weaponSlug: string) => void;
   onUnequipItem: (characterId: string, itemSlug: string) => void;
-  onAddItem: (characterId: string, equipmentSlug: string, quantity?: number) => void;
+  onAddItem: (characterId: string, equipmentSlug: string, quantity?: number, customItem?: CustomItem) => void;
   onRemoveItem: (characterId: string, equipmentSlug: string, quantity?: number) => void;
   setEquipmentModal: (item: Equipment | null) => void;
   layoutMode?: 'paper-sheet' | 'classic-dnd' | 'modern';
@@ -68,10 +70,11 @@ export const EquipmentSection: React.FC<EquipmentSectionProps> = ({
 }) => {
   const equipmentData = React.useMemo(() => loadEquipment(), []);
   const magicIndex = useMagicItemIndex();
-  const magicBySlug = React.useMemo(
-    () => new Map((magicIndex ?? []).map(item => [item.slug, item])),
-    [magicIndex],
-  );
+  const magicBySlug = React.useMemo(() => {
+    const map = new Map((magicIndex ?? []).map(item => [item.slug, item]));
+    spellScrollIndex().forEach(item => map.set(item.slug, item));
+    return map;
+  }, [magicIndex]);
   const [selectedEquipment, setSelectedEquipment] = React.useState<Equipment | null>(null);
   const [equipError, setEquipError] = React.useState<string>('');
   const [equipmentManagerOpen, setEquipmentManagerOpen] = React.useState(false);
@@ -79,6 +82,11 @@ export const EquipmentSection: React.FC<EquipmentSectionProps> = ({
   const [magicDetailSlug, setMagicDetailSlug] = React.useState<string | null>(null);
   const [attuneError, setAttuneError] = React.useState('');
   const [filter, setFilter] = React.useState<'all' | 'weapons' | 'armor' | 'gear' | 'equipped' | 'magic' | 'custom'>('all');
+  const [order, setOrder] = React.useState<InventoryOrder>('added');
+  const [listHeight, setListHeight] = React.useState(() => {
+    const saved = Number(localStorage.getItem('inventory-list-height'));
+    return Number.isFinite(saved) && saved >= 160 ? saved : 520;
+  });
   const [searchTerm, setSearchTerm] = React.useState('');
   const [openWeaponSettings, setOpenWeaponSettings] = React.useState(false);
   /** `new` while creating, otherwise the custom row's equipmentSlug. */
@@ -117,6 +125,28 @@ export const EquipmentSection: React.FC<EquipmentSectionProps> = ({
     onUpdateCharacter(wornArmor(character) || wornArmor(next)
       ? { ...synced, armorClass: recalculateAC(next) }
       : synced);
+  };
+
+  const startResize = (event: React.PointerEvent<HTMLButtonElement>) => {
+    event.preventDefault();
+    const handle = event.currentTarget;
+    const startY = event.clientY;
+    const startHeight = listHeight;
+    let next = startHeight;
+    handle.setPointerCapture(event.pointerId);
+    const move = (pointerEvent: PointerEvent) => {
+      next = Math.max(160, startHeight + pointerEvent.clientY - startY);
+      setListHeight(next);
+    };
+    const stop = () => {
+      handle.removeEventListener('pointermove', move);
+      handle.removeEventListener('pointerup', stop);
+      handle.removeEventListener('pointercancel', stop);
+      localStorage.setItem('inventory-list-height', String(next));
+    };
+    handle.addEventListener('pointermove', move);
+    handle.addEventListener('pointerup', stop);
+    handle.addEventListener('pointercancel', stop);
   };
 
   const tryEquip = (equipment: Equipment) => {
@@ -177,9 +207,10 @@ export const EquipmentSection: React.FC<EquipmentSectionProps> = ({
     setEquipError('');
   };
 
-  // Filter inventory items
+  // Filter inventory items, then apply the chosen order
   const filteredInventory = (character.inventory || [])
-    .filter(item => {
+    .map((item, index) => ({ item, index }))
+    .filter(({ item }) => {
       const equipment = equipmentForSlug(character, item.equipmentSlug);
       if (!equipment && !item.magicItemSlug && !item.customItem) return false;
       switch (filter) {
@@ -203,7 +234,7 @@ export const EquipmentSection: React.FC<EquipmentSectionProps> = ({
           return true;
       }
     })
-    .filter(item => {
+    .filter(({ item }) => {
       if (!searchTerm.trim()) return true;
       const equipment = equipmentData.find(eq => eq.slug === item.equipmentSlug);
       const magicName = item.magicItemSlug ? magicBySlug.get(item.magicItemSlug)?.name : undefined;
@@ -211,7 +242,14 @@ export const EquipmentSection: React.FC<EquipmentSectionProps> = ({
         ? `${item.customItem.name} ${item.customItem.category}`.toLowerCase()
         : `${magicName || equipment?.name || item.equipmentSlug} ${equipment?.equipment_category || ''}`.toLowerCase();
       return haystack.includes(searchTerm.toLowerCase());
-    });
+    })
+    .sort((left, right) => compareInventoryRows(order, left, right, {
+      equipment: slug => equipmentForSlug(character, slug) ?? equipmentData.find(eq => eq.slug === slug),
+      magic: slug => magicBySlug.get(slug),
+      equippedArmor: character.equippedArmor,
+      equippedWeapons: character.equippedWeapons,
+    }))
+    .map(row => row.item);
 
   // Determine color scheme based on layout mode
   const isPaperSheet = layoutMode === 'paper-sheet';
@@ -312,6 +350,23 @@ export const EquipmentSection: React.FC<EquipmentSectionProps> = ({
               {label} ({count})
             </button>
           ))}
+          <label className={`ml-auto flex items-center gap-2 text-xs font-medium ${textMutedClass}`}>
+            Order
+            <select
+              aria-label="Order inventory"
+              value={order}
+              onChange={event => setOrder(event.target.value as InventoryOrder)}
+              className={`px-3 py-1 rounded-lg border border-theme-border ${bgTertiaryClass} ${textPrimaryClass}`}
+            >
+              <option value="added">As added</option>
+              <option value="name">Name (A–Z)</option>
+              <option value="name-desc">Name (Z–A)</option>
+              <option value="type">Type</option>
+              <option value="weight">Weight</option>
+              <option value="value">Value</option>
+              <option value="equipped">Equipped first</option>
+            </select>
+          </label>
         </div>
 
         {filteredInventory.length === 0 ? (
@@ -325,7 +380,7 @@ export const EquipmentSection: React.FC<EquipmentSectionProps> = ({
             </p>
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 max-h-[520px] overflow-y-auto pr-1">
+          <div className="grid grid-cols-3 content-start gap-3 overflow-y-auto pr-1" style={{ height: listHeight }}>
             {filteredInventory.map((item, idx) => {
               const equipment = item.customItem
                 ? equipmentForSlug(character, item.equipmentSlug)
@@ -519,6 +574,15 @@ export const EquipmentSection: React.FC<EquipmentSectionProps> = ({
             })}
           </div>
         )}
+        <button
+          type="button"
+          aria-label="Resize inventory"
+          title="Drag to resize inventory"
+          onPointerDown={startResize}
+          className={`mt-2 flex h-4 w-full cursor-ns-resize touch-none items-center justify-center rounded ${hoverBgClass}`}
+        >
+          <span className={`h-1 w-16 rounded-full ${isPaperSheet ? 'bg-[#1e140a]/40' : 'bg-theme-quaternary'}`} />
+        </button>
       </div>
 
       <EquipmentModal
@@ -610,16 +674,12 @@ export const EquipmentSection: React.FC<EquipmentSectionProps> = ({
         onClose={() => setEquipmentManagerOpen(false)}
         character={character}
         onAddItems={(items) => {
-          items.forEach(item => {
-            for (let i = 0; i < item.quantity; i++) {
-              onAddItem(character.id, item.equipmentSlug, 1);
+          void (async () => {
+            for (const item of items) {
+              await onAddItem(character.id, item.equipmentSlug, item.quantity, item.customItem);
             }
-          });
+          })();
           setEquipmentManagerOpen(false);
-        }}
-        onCreateCustom={() => {
-          setEquipmentManagerOpen(false);
-          setCustomTarget('new');
         }}
       />
 

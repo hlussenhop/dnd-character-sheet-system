@@ -1,34 +1,42 @@
-import React, { useState, useMemo } from 'react';
-import { X, Search, Package, Sword, Shield, Wrench, Plus, Minus, PencilRuler } from 'lucide-react';
-import { Character, Equipment } from '../../types/dnd';
+import React, { useState, useMemo, useCallback } from 'react';
+import { X, Plus, Minus, PencilRuler, Sparkles } from 'lucide-react';
+import { Character, CustomItem } from '../../types/dnd';
+import { CustomItemModal } from './CustomItemModal';
 import { loadEquipment } from '../../services/dataService';
+import { useMagicItemIndex } from '../../hooks/useMagicItemIndex';
+import { spellScrollIndex } from '../../utils/spellScrolls';
+import { EMPTY_ITEM_FILTERS, filterLibraryItems, gearLibraryItems, magicLibraryItems, type ItemLibraryFilters } from '../../utils/itemLibrary';
+import { ItemFilters } from '../ItemLibrary/ItemFilters';
 
 interface EquipmentManagerModalProps {
   isOpen: boolean;
   onClose: () => void;
   character: Character;
-  onAddItems: (items: { equipmentSlug: string; quantity: number }[]) => void;
-  onCreateCustom: () => void;
+  onAddItems: (items: { equipmentSlug: string; quantity: number; kind?: 'gear' | 'magic' | 'custom'; customItem?: CustomItem }[]) => void;
 }
 
 interface PendingItem {
   equipmentSlug: string;
   quantity: number;
-  equipment: Equipment;
+  name: string;
+  kind: 'gear' | 'magic' | 'custom';
+  customItem?: CustomItem;
 }
 
-type EquipmentCategoryKey = 'all' | 'weapons' | 'armor' | 'gear' | 'tools';
+const PAGE = 60;
 
 export const EquipmentManagerModal: React.FC<EquipmentManagerModalProps> = ({
   isOpen,
   onClose,
   character,
   onAddItems,
-  onCreateCustom,
 }) => {
-  const [searchTerm, setSearchTerm] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState<EquipmentCategoryKey>('all');
+  const [filters, setFilters] = useState<ItemLibraryFilters>({ ...EMPTY_ITEM_FILTERS, edition: character.edition });
+  const changeFilters = useCallback((next: ItemLibraryFilters) => {
+    setFilters({ ...next, edition: character.edition });
+  }, [character.edition]);
   const [pendingItems, setPendingItems] = useState<PendingItem[]>([]);
+  const [creatingCustom, setCreatingCustom] = useState(false);
   const [tooltipData, setTooltipData] = useState<{
     presetName: string;
     items: { equipmentSlug: string; quantity: number }[];
@@ -36,72 +44,50 @@ export const EquipmentManagerModal: React.FC<EquipmentManagerModalProps> = ({
   } | null>(null);
 
   const allEquipment = useMemo(() => loadEquipment(), []);
-
-  // Filter equipment based on search and category
-  const filteredEquipment = useMemo(() => {
-    return allEquipment.filter(equipment => {
-      // Search filter
-      const matchesSearch = equipment.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                           equipment.equipment_category.toLowerCase().includes(searchTerm.toLowerCase());
-
-      // Category filter
-      let matchesCategory = true;
-      switch (selectedCategory) {
-        case 'weapons':
-          matchesCategory = equipment.equipment_category === 'Weapon';
-          break;
-        case 'armor':
-          matchesCategory = equipment.equipment_category === 'Armor';
-          break;
-        case 'gear':
-          matchesCategory = equipment.equipment_category === 'Adventuring Gear';
-          break;
-        case 'tools':
-          matchesCategory = equipment.equipment_category === 'Tools';
-          break;
-        default:
-          matchesCategory = true;
-      }
-
-      return matchesSearch && matchesCategory;
-    });
-  }, [allEquipment, searchTerm, selectedCategory]);
+  const magicIndex = useMagicItemIndex();
+  const library = useMemo(() => [
+    ...gearLibraryItems(allEquipment),
+    ...magicLibraryItems(magicIndex ?? []),
+    ...magicLibraryItems(spellScrollIndex()),
+  ].filter(item => item.edition === character.edition), [allEquipment, magicIndex, character.edition]);
+  const results = useMemo(
+    () => filterLibraryItems(library, { ...filters, edition: character.edition }),
+    [library, filters, character.edition],
+  );
+  const filterKey = JSON.stringify({ ...filters, edition: character.edition });
+  const [page, setPage] = useState({ key: '', extra: 0 });
+  const extra = page.key === filterKey ? page.extra : 0;
+  const visible = results.slice(0, PAGE + extra);
 
   // Get current inventory quantities
-  const getCurrentQuantity = (equipmentSlug: string): number => {
-    const item = character.inventory?.find(item => item.equipmentSlug === equipmentSlug);
+  const getCurrentQuantity = (slug: string, kind: 'gear' | 'magic'): number => {
+    const item = character.inventory?.find(row => (
+      kind === 'magic' ? row.magicItemSlug === slug : row.equipmentSlug === slug && !row.magicItemSlug
+    ));
     return item?.quantity || 0;
   };
 
-  // Add item to pending list
-  const addToPending = (equipment: Equipment) => {
-    const existing = pendingItems.find(item => item.equipmentSlug === equipment.slug);
-    if (existing) {
-      setPendingItems(prev => prev.map(item =>
-        item.equipmentSlug === equipment.slug
-          ? { ...item, quantity: item.quantity + 1 }
-          : item
+  const samePending = (item: PendingItem, slug: string, kind: PendingItem['kind']) => (
+    item.equipmentSlug === slug && item.kind === kind
+  );
+
+  const addToPending = (slug: string, name: string, kind: 'gear' | 'magic') => {
+    setPendingItems(prev => {
+      if (!prev.some(item => samePending(item, slug, kind))) {
+        return [...prev, { equipmentSlug: slug, quantity: 1, name, kind }];
+      }
+      return prev.map(item => (
+        samePending(item, slug, kind) ? { ...item, quantity: item.quantity + 1 } : item
       ));
-    } else {
-      setPendingItems(prev => [...prev, {
-        equipmentSlug: equipment.slug,
-        quantity: 1,
-        equipment
-      }]);
-    }
+    });
   };
 
-  // Update pending item quantity
-  const updatePendingQuantity = (equipmentSlug: string, quantity: number) => {
-    if (quantity <= 0) {
-      setPendingItems(prev => prev.filter(item => item.equipmentSlug !== equipmentSlug));
-    } else {
-      setPendingItems(prev => prev.map(item =>
-        item.equipmentSlug === equipmentSlug
-          ? { ...item, quantity }
-          : item
-      ));
-    }
+  const updatePendingQuantity = (slug: string, kind: PendingItem['kind'], quantity: number) => {
+    setPendingItems(prev => (
+      quantity <= 0
+        ? prev.filter(item => !samePending(item, slug, kind))
+        : prev.map(item => (samePending(item, slug, kind) ? { ...item, quantity } : item))
+    ));
   };
 
   // Add all pending items to inventory
@@ -109,7 +95,9 @@ export const EquipmentManagerModal: React.FC<EquipmentManagerModalProps> = ({
     if (pendingItems.length > 0) {
       onAddItems(pendingItems.map(item => ({
         equipmentSlug: item.equipmentSlug,
-        quantity: item.quantity
+        quantity: item.quantity,
+        kind: item.kind,
+        customItem: item.customItem,
       })));
       setPendingItems([]);
       onClose();
@@ -183,7 +171,7 @@ export const EquipmentManagerModal: React.FC<EquipmentManagerModalProps> = ({
           <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={onCreateCustom}
+              onClick={() => setCreatingCustom(true)}
               className="px-3 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg flex items-center gap-2 transition-colors text-sm"
               title="Make your own item"
             >
@@ -203,122 +191,88 @@ export const EquipmentManagerModal: React.FC<EquipmentManagerModalProps> = ({
         <div className="flex min-h-0 max-h-[calc(90vh-11rem)] flex-1 overflow-hidden">
           {/* Main Content */}
           <div className="flex-1 p-6 overflow-y-auto">
-            {/* Search and Filters */}
             <div className="mb-6">
-              <div className="flex gap-4 mb-4">
-                <div className="flex-1 relative">
-                  <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-theme-muted w-4 h-4" />
-                  <input
-                    type="text"
-                    placeholder="Search equipment..."
-                    value={searchTerm}
-                    onChange={(e) => setSearchTerm(e.target.value)}
-                    className="w-full pl-10 pr-4 py-2 bg-theme-tertiary border border-theme-primary rounded-lg text-theme-primary focus:border-accent-blue focus:outline-none"
-                  />
-                </div>
-              </div>
-
-              {/* Category Tabs */}
-              <div className="flex flex-wrap gap-2 mb-4">
-                {([
-                  { key: 'all', label: 'All', icon: Package },
-                  { key: 'weapons', label: 'Weapons', icon: Sword },
-                  { key: 'armor', label: 'Armor', icon: Shield },
-                  { key: 'gear', label: 'Gear', icon: Package },
-                  { key: 'tools', label: 'Tools', icon: Wrench }
-                ] as const).map(({ key, label, icon: Icon }) => (
-                  <button
-                    key={key}
-                    onClick={() => setSelectedCategory(key)}
-                    className={`flex items-center gap-2 px-4 py-2 rounded-lg transition-colors ${
-                      selectedCategory === key
-                        ? 'bg-accent-blue text-white'
-                        : 'bg-theme-tertiary text-theme-muted hover:bg-theme-hover'
-                    }`}
-                  >
-                    <Icon className="w-4 h-4" />
-                    {label}
-                  </button>
-                ))}
-              </div>
+              <ItemFilters
+                items={library}
+                filters={{ ...filters, edition: character.edition }}
+                showEdition={false}
+                onChange={changeFilters}
+              />
             </div>
+
+            {!magicIndex && (
+              <p className="mb-3 text-sm text-theme-muted">Magic items are still loading. Gear is ready to filter.</p>
+            )}
+            <p className="mb-3 text-sm text-theme-muted">
+              {results.length} item{results.length === 1 ? '' : 's'}
+            </p>
 
             {/* Equipment Grid */}
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mb-6">
-              {filteredEquipment.slice(0, 50).map(equipment => {
-                const currentQty = getCurrentQuantity(equipment.slug);
-                const pendingItem = pendingItems.find(item => item.equipmentSlug === equipment.slug);
-
+              {visible.map(item => {
+                const currentQty = getCurrentQuantity(item.slug, item.kind);
+                const pendingItem = pendingItems.find(pending => samePending(pending, item.slug, item.kind));
                 return (
-                  <div key={equipment.slug} className="bg-theme-tertiary/50 p-4 rounded-lg border border-theme-primary">
-                    <div className="flex items-start justify-between mb-2">
+                  <div key={`${item.kind}:${item.slug}`} className="bg-theme-tertiary/50 p-4 rounded-lg border border-theme-primary">
+                    <div className="flex items-start justify-between mb-2 gap-2">
                       <div className="flex-1">
-                        <h3 className="font-semibold text-theme-primary text-sm">{equipment.name}</h3>
+                        <h3 className="font-semibold text-theme-primary text-sm">{item.name}</h3>
                         <p className="text-xs text-theme-muted capitalize">
-                          {equipment.equipment_category}
-                          {equipment.armor_category && ` • ${equipment.armor_category}`}
-                          {equipment.weapon_category && ` • ${equipment.weapon_category}`}
+                          {item.category}
+                          {item.rarity ? ` • ${item.rarity}` : ''}
+                          {item.kind === 'magic' ? ' • Magic' : ''}
                         </p>
                       </div>
                       {currentQty > 0 && (
-                        <span className="text-xs bg-accent-green px-2 py-1 rounded">
-                          Owned: {currentQty}
-                        </span>
+                        <span className="text-xs bg-accent-green px-2 py-1 rounded">Owned: {currentQty}</span>
                       )}
                     </div>
-
-                    {/* Equipment Details */}
-                    <div className="text-xs text-theme-muted mb-3 space-y-1">
-                      {equipment.cost && (
-                        <div>Cost: {equipment.cost.quantity} {equipment.cost.unit.toUpperCase()}</div>
+                    <div className="text-xs text-theme-muted mb-3">{item.summary}</div>
+                    <div className="flex items-center gap-2">
+                      <button
+                        onClick={() => addToPending(item.slug, item.name, item.kind)}
+                        className="px-3 py-1 bg-accent-green hover:bg-accent-green-dark text-white text-xs rounded transition-colors"
+                      >
+                        Add
+                      </button>
+                      {item.kind === 'magic' && <Sparkles className="w-3.5 h-3.5 text-accent-yellow" />}
+                      {pendingItem && (
+                        <div className="flex items-center gap-1">
+                          <button
+                            onClick={() => updatePendingQuantity(item.slug, item.kind, pendingItem.quantity - 1)}
+                            className="w-6 h-6 bg-red-600 hover:bg-red-700 text-white rounded flex items-center justify-center text-xs"
+                          >
+                            <Minus className="w-3 h-3" />
+                          </button>
+                          <span className="text-sm font-medium min-w-[2rem] text-center">{pendingItem.quantity}</span>
+                          <button
+                            onClick={() => updatePendingQuantity(item.slug, item.kind, pendingItem.quantity + 1)}
+                            className="w-6 h-6 bg-green-600 hover:bg-green-700 text-white rounded flex items-center justify-center text-xs"
+                          >
+                            <Plus className="w-3 h-3" />
+                          </button>
+                        </div>
                       )}
-                      {equipment.weight && (
-                        <div>Weight: {equipment.weight} lbs</div>
-                      )}
-                      {equipment.damage && (
-                        <div>Damage: {equipment.damage.damage_dice} {equipment.damage.damage_type}</div>
-                      )}
-                      {equipment.armor_class && (
-                        <div>AC: {equipment.armor_class.base}</div>
-                      )}
-                    </div>
-
-                    {/* Add Controls */}
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <button
-                          onClick={() => addToPending(equipment)}
-                          className="px-3 py-1 bg-accent-green hover:bg-accent-green-dark text-white text-xs rounded transition-colors"
-                        >
-                          Add
-                        </button>
-                        {pendingItem && (
-                          <div className="flex items-center gap-1">
-                            <button
-                              onClick={() => updatePendingQuantity(equipment.slug, pendingItem.quantity - 1)}
-                              className="w-6 h-6 bg-red-600 hover:bg-red-700 text-white rounded flex items-center justify-center text-xs"
-                            >
-                              <Minus className="w-3 h-3" />
-                            </button>
-                            <span className="text-sm font-medium min-w-[2rem] text-center">
-                              {pendingItem.quantity}
-                            </span>
-                            <button
-                              onClick={() => updatePendingQuantity(equipment.slug, pendingItem.quantity + 1)}
-                              className="w-6 h-6 bg-green-600 hover:bg-green-700 text-white rounded flex items-center justify-center text-xs"
-                            >
-                              <Plus className="w-3 h-3" />
-                            </button>
-                          </div>
-                        )}
-                      </div>
                     </div>
                   </div>
                 );
               })}
             </div>
 
-            {filteredEquipment.length === 0 && (
+            {visible.length < results.length && (
+              <div className="mb-6 text-center">
+                <button
+                  type="button"
+                  onClick={() => setPage({ key: filterKey, extra: extra + PAGE })}
+                  className="px-4 py-2 bg-theme-tertiary text-theme-primary rounded-lg hover:bg-theme-quaternary transition-colors"
+                >
+                  Show {Math.min(PAGE, results.length - visible.length)} more
+                  <span className="text-theme-muted"> ({results.length - visible.length} left)</span>
+                </button>
+              </div>
+            )}
+
+            {results.length === 0 && (
               <div className="text-center py-8 text-theme-muted">
                 No equipment found matching your search.
               </div>
@@ -333,13 +287,13 @@ export const EquipmentManagerModal: React.FC<EquipmentManagerModalProps> = ({
               {pendingItems.length > 0 ? (
                 <div className="space-y-2">
                   {pendingItems.map(item => (
-                    <div key={item.equipmentSlug} className="flex items-center justify-between bg-theme-tertiary/50 p-2 rounded">
+                    <div key={`${item.kind}:${item.equipmentSlug}`} className="flex items-center justify-between bg-theme-tertiary/50 p-2 rounded">
                       <div className="flex-1">
-                        <div className="font-medium text-sm text-theme-primary">{item.equipment.name}</div>
+                        <div className="font-medium text-sm text-theme-primary">{item.name}</div>
                         <div className="text-xs text-theme-muted">×{item.quantity}</div>
                       </div>
                       <button
-                        onClick={() => updatePendingQuantity(item.equipmentSlug, 0)}
+                        onClick={() => updatePendingQuantity(item.equipmentSlug, item.kind, 0)}
                         className="text-red-400 hover:text-red-300"
                       >
                         <X className="w-4 h-4" />
@@ -432,6 +386,24 @@ export const EquipmentManagerModal: React.FC<EquipmentManagerModalProps> = ({
           </div>
         )}
       </div>
+      {creatingCustom && (
+        <CustomItemModal
+          description="It joins the items waiting to be added"
+          submitLabel="Add to list"
+          onClose={() => setCreatingCustom(false)}
+          onSave={(item, quantity) => {
+            const name = item.name.trim() || 'Custom item';
+            setPendingItems(prev => [...prev, {
+              equipmentSlug: `custom:${crypto.randomUUID()}`,
+              quantity,
+              name,
+              kind: 'custom',
+              customItem: { ...item, name },
+            }]);
+            setCreatingCustom(false);
+          }}
+        />
+      )}
     </div>
   );
 };

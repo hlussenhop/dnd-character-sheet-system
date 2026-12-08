@@ -515,5 +515,36 @@
       10
     ],
     "required": []
+  },
+  {
+    "classSlug": "artificer",
+    "edition": "2024",
+    "subclassSlug": null,
+    "featureType": "MP",
+    "name": "Magic Item Plans",
+    "knownByLevel": [
+      0,
+      4,
+      4,
+      4,
+      4,
+      5,
+      5,
+      5,
+      5,
+      6,
+      6,
+      6,
+      6,
+      7,
+      7,
+      7,
+      7,
+      8,
+      8,
+      8
+    ],
+    "required": [],
+    "note": "Four plans at level 2 is from EFA. Increases after level 2 are inferred from the plan-table breakpoints at 6, 10, 14, and 18."
   }
 ]

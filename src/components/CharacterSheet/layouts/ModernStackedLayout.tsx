@@ -17,13 +17,15 @@ import {
   CoinManagement,
   CollapsibleSection,
   SpellcastingSection,
+  NotesSection,
+  SheetSections,
   EquipmentSection,
   FeaturesSection
 } from '../index';
 import { attunedItemCount, attunementSlotCount } from '../../../utils/magicItemInventory';
 import { SpellPreparationModal } from '../../SpellPreparationModal';
 import { hasPreparedCasting, preparableSpells } from '../../../utils/multiclass';
-import { useSheetPage } from '../sheetPageState';
+import { characterHasSpellPage } from '../sheetPageState';
 
 export const ModernStackedLayout: React.FC<CharacterSheetProps> = ({
   character, onClose, setRollResult, onDiceRoll, onToggleInspiration, onFeatureClick,
@@ -31,13 +33,12 @@ export const ModernStackedLayout: React.FC<CharacterSheetProps> = ({
   onAddItem, onRemoveItem, setEquipmentModal, onOpenDiceTray
 }) => {
   const [showSpellPreparationModal, setShowSpellPreparationModal] = useState(false);
-  const { page } = useSheetPage();
+  const showSpells = characterHasSpellPage(character);
   const [adjustMode, setAdjustMode] = useState(false);
   const [panelOrder, setPanelOrder] = useState<string[]>([
     'coreStats', 'abilityScores', 'skills', 'savingThrows',
     'attacks', 'hitDice', 'experience', 'attunement',
-    'proficiencies', 'languages', 'conditions', 'coin',
-    'spellcasting', 'equipment', 'features'
+    'proficiencies', 'languages', 'conditions', 'coin'
   ]);
   const [draggedPanel, setDraggedPanel] = useState<string | null>(null);
 
@@ -56,23 +57,19 @@ export const ModernStackedLayout: React.FC<CharacterSheetProps> = ({
     'proficiencies': true,
     'languages': true,   // Languages collapsed by default
     'conditions': !character.conditions?.length, // Expand if has conditions
-    'coin': true,
-    'spellcasting': !character.spellcasting,
-    'equipment': true,
-    'features': true
+    'coin': true
   });
 
   const [collapsedSections, setCollapsedSections] = useState<Record<string, boolean>>(() => {
+    const defaults = getDefaultCollapsedState(character);
     const saved = localStorage.getItem(`character-${character.id}-collapsed-sections`);
-    if (saved) {
-      try {
-        return JSON.parse(saved);
-      } catch {
-        // Fall back to defaults if parsing fails
-        return getDefaultCollapsedState(character);
-      }
+    if (!saved) return defaults;
+    try {
+      const parsed = JSON.parse(saved) as Record<string, boolean>;
+      return Object.fromEntries(Object.keys(defaults).map(key => [key, parsed[key] ?? defaults[key]]));
+    } catch {
+      return defaults;
     }
-    return getDefaultCollapsedState(character);
   });
 
   // Save preferences
@@ -310,6 +307,7 @@ export const ModernStackedLayout: React.FC<CharacterSheetProps> = ({
           <FeaturesSection
             character={character}
             onFeatureClick={onFeatureClick}
+            onUpdateCharacter={onUpdateCharacter}
             layoutMode="modern-stacked"
           />
         )
@@ -341,13 +339,9 @@ export const ModernStackedLayout: React.FC<CharacterSheetProps> = ({
           onOpenDiceTray={onOpenDiceTray}
         />
 
-        {page === 'spells' ? (
-          <SpellcastingSection
-            character={character}
-            onUpdateCharacter={onUpdateCharacter}
-            onSpellPreparation={() => setShowSpellPreparationModal(true)}
-          />
-        ) : (
+        <SheetSections
+          showSpells={showSpells}
+          sheet={(
         <>
         {/* Global Section Controls */}
         <div className="flex gap-2 mb-4 p-3 bg-theme-secondary/50 rounded-lg">
@@ -384,7 +378,7 @@ export const ModernStackedLayout: React.FC<CharacterSheetProps> = ({
 
         {/* Dynamic panel rendering based on custom order */}
         {panelOrder.map(panelId => {
-          if (panelId === 'spellcasting') return null;
+          if (panelId === 'spellcasting' || panelId === 'equipment' || panelId === 'features') return null;
           const config = getPanelConfig(panelId);
           if (!config) return null;
 
@@ -409,7 +403,36 @@ export const ModernStackedLayout: React.FC<CharacterSheetProps> = ({
           );
         })}
         </>
-        )}
+          )}
+          features={(
+            <FeaturesSection
+              character={character}
+              onFeatureClick={onFeatureClick}
+              onUpdateCharacter={onUpdateCharacter}
+              layoutMode="modern-stacked"
+            />
+          )}
+          inventory={(
+            <EquipmentSection
+              character={character}
+              onUpdateCharacter={onUpdateCharacter}
+              onEquipArmor={onEquipArmor}
+              onEquipWeapon={onEquipWeapon}
+              onUnequipItem={onUnequipItem}
+              onAddItem={onAddItem}
+              onRemoveItem={onRemoveItem}
+              setEquipmentModal={setEquipmentModal}
+            />
+          )}
+          spells={(
+            <SpellcastingSection
+              character={character}
+              onUpdateCharacter={onUpdateCharacter}
+              onSpellPreparation={() => setShowSpellPreparationModal(true)}
+            />
+          )}
+          notes={<NotesSection character={character} onUpdateCharacter={onUpdateCharacter} />}
+        />
 
         {hasPreparedCasting(character) && (
           <SpellPreparationModal

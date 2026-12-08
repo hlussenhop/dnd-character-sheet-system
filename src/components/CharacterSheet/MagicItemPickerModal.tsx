@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react'
 import { Search, Sparkles, X } from 'lucide-react'
 import type { Character, Edition, MagicItem } from '../../types/dnd'
 import { useMagicItemIndex } from '../../hooks/useMagicItemIndex'
+import { spellScrollIndex } from '../../utils/spellScrolls'
 
 type MagicItemIndex = Omit<MagicItem, 'description'>
 
@@ -26,15 +27,17 @@ export const MagicItemPickerModal: React.FC<MagicItemPickerModalProps> = ({
   const [rarity, setRarity] = useState('all')
   const [added, setAdded] = useState('')
 
+  const catalog = useMemo(() => (index ? [...index, ...spellScrollIndex()] : null), [index])
+
   const results = useMemo(() => {
     const query = search.trim().toLowerCase()
-    if (!index || query.length < 2) return []
-    return index
+    if (!catalog || query.length < 2) return []
+    return catalog
       .filter(item => edition === 'all' || item.edition === edition)
       .filter(item => rarity === 'all' || item.rarity === rarity)
       .filter(item => item.name.toLowerCase().includes(query))
       .slice(0, 40)
-  }, [index, search, edition, rarity])
+  }, [catalog, search, edition, rarity])
 
   if (!isOpen) return null
 

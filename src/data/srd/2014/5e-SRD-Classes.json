@@ -609,7 +609,7 @@
         }
       },
       {
-        "desc": "(a) a diplomat’s pack or (b) an entertainer’s pack",
+        "desc": "(a) a diplomat\u2019s pack or (b) an entertainer\u2019s pack",
         "choose": 1,
         "type": "equipment",
         "from": {
@@ -1246,7 +1246,7 @@
         }
       },
       {
-        "desc": "(a) a priest’s pack or (b) an explorer’s pack",
+        "desc": "(a) a priest\u2019s pack or (b) an explorer\u2019s pack",
         "choose": 1,
         "type": "equipment",
         "from": {
@@ -2010,7 +2010,7 @@
         }
       },
       {
-        "desc": "(a) a dungeoneer’s pack or (b) an explorer’s pack",
+        "desc": "(a) a dungeoneer\u2019s pack or (b) an explorer\u2019s pack",
         "choose": 1,
         "type": "equipment",
         "from": {
@@ -2168,7 +2168,7 @@
         }
       },
       {
-        "desc": "Choose one type of artisan’s tools or one musical instrument",
+        "desc": "Choose one type of artisan\u2019s tools or one musical instrument",
         "type": "proficiencies",
         "choose": 1,
         "from": {
@@ -2517,7 +2517,7 @@
         }
       },
       {
-        "desc": "(a) a dungeoneer’s pack or (b) an explorer’s pack",
+        "desc": "(a) a dungeoneer\u2019s pack or (b) an explorer\u2019s pack",
         "choose": 1,
         "type": "equipment",
         "from": {
@@ -2798,7 +2798,7 @@
         }
       },
       {
-        "desc": "(a) a priest’s pack or (b) an explorer’s pack",
+        "desc": "(a) a priest\u2019s pack or (b) an explorer\u2019s pack",
         "choose": 1,
         "type": "equipment",
         "from": {
@@ -3142,7 +3142,7 @@
         }
       },
       {
-        "desc": "(a) a dungeoneer’s pack or (b) an explorer’s pack",
+        "desc": "(a) a dungeoneer\u2019s pack or (b) an explorer\u2019s pack",
         "choose": 1,
         "type": "equipment",
         "from": {
@@ -3597,7 +3597,7 @@
         }
       },
       {
-        "desc": "(a) a burglar’s pack, (b) a dungeoneer’s pack, or (c) an explorer’s pack",
+        "desc": "(a) a burglar\u2019s pack, (b) a dungeoneer\u2019s pack, or (c) an explorer\u2019s pack",
         "choose": 1,
         "type": "equipment",
         "from": {
@@ -3976,7 +3976,7 @@
         }
       },
       {
-        "desc": "(a) a dungeoneer’s pack or (b) an explorer’s pack",
+        "desc": "(a) a dungeoneer\u2019s pack or (b) an explorer\u2019s pack",
         "choose": 1,
         "type": "equipment",
         "from": {
@@ -4283,7 +4283,7 @@
         }
       },
       {
-        "desc": "(a) a scholar’s pack or (b) a dungeoneer’s pack",
+        "desc": "(a) a scholar\u2019s pack or (b) a dungeoneer\u2019s pack",
         "choose": 1,
         "type": "equipment",
         "from": {
@@ -4593,7 +4593,7 @@
         }
       },
       {
-        "desc": "(a) a scholar’s pack or (b) an explorer’s pack",
+        "desc": "(a) a scholar\u2019s pack or (b) an explorer\u2019s pack",
         "choose": 1,
         "type": "equipment",
         "from": {
@@ -4737,7 +4737,7 @@
     "hit_die": 8,
     "proficiency_choices": [
       {
-        "desc": "Choose two from Arcana, History, Investigation, Medicine, Nature, Perception, Sleight of Hand, and Survival",
+        "desc": "Choose two from Arcana, History, Investigation, Medicine, Nature, Perception, Sleight of Hand",
         "choose": 2,
         "type": "proficiencies",
         "from": {
@@ -4797,14 +4797,6 @@
                 "index": "skill-sleight-of-hand",
                 "name": "Skill: Sleight of Hand",
                 "url": "/api/2014/proficiencies/skill-sleight-of-hand"
-              }
-            },
-            {
-              "option_type": "reference",
-              "item": {
-                "index": "skill-survival",
-                "name": "Skill: Survival",
-                "url": "/api/2014/proficiencies/skill-survival"
               }
             }
           ]
@@ -4995,7 +4987,7 @@
         {
           "name": "Spellcasting Focus",
           "desc": [
-            "You can use an arcane focus or a spellcasting focus (found in chapter 5) as a spellcasting focus for your artificer spells."
+            "You produce your artificer spells through tools. You can use thieves' tools, tinker's tools, or an artisan's tool you are proficient with as a spellcasting focus, and you must have that focus in hand when you cast an artificer spell."
           ]
         }
       ]

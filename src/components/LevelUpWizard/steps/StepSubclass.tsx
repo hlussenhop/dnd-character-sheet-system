@@ -8,6 +8,7 @@ import React, { useState } from 'react';
 import { Character, LevelUpChoices } from '../../../types/dnd';
 import { LevelUpData } from '../../../data/classProgression';
 import { loadSubclasses } from '../../../services/dataService';
+import { ARTISAN_TOOL_NAMES, subclassToolsAlreadyKnown } from '../../../utils/artificer';
 
 interface StepSubclassProps {
   character: Character;
@@ -21,12 +22,18 @@ interface StepSubclassProps {
 export const StepSubclass: React.FC<StepSubclassProps> = ({
   character,
   levelUpData: _levelUpData,
-  choices: _choices,
+  choices,
   updateChoices,
   onNext,
   onPrev
 }) => {
   const [selectedSubclass, setSelectedSubclass] = useState<string>('');
+  const [replacements, setReplacements] = useState<string[]>([]);
+  const owned = character.proficiencies?.tools ?? [];
+  const alreadyKnown = (character.classSlug ?? character.class).toLowerCase() === 'artificer'
+    ? subclassToolsAlreadyKnown(selectedSubclass, owned, character.edition)
+    : [];
+  const replacementsReady = replacements.filter(Boolean).length >= alreadyKnown.length;
 
   // Load subclasses for this character's class
   const allSubclasses = loadSubclasses().filter(
@@ -37,7 +44,11 @@ export const StepSubclass: React.FC<StepSubclassProps> = ({
   );
 
   const handleNext = () => {
-    updateChoices({ subclassChosen: selectedSubclass });
+    const picked = replacements.filter(Boolean);
+    const tools = picked.length > 0
+      ? [...new Set([...(choices.artisanTools ?? []), ...picked])]
+      : choices.artisanTools;
+    updateChoices({ subclassChosen: selectedSubclass, artisanTools: tools });
     onNext();
   };
 
@@ -82,6 +93,28 @@ export const StepSubclass: React.FC<StepSubclassProps> = ({
         ))}
       </div>
 
+      {alreadyKnown.map((tool, index) => (
+        <label key={tool} className="block">
+          <span className="text-sm font-semibold text-theme-primary">
+            You already have {tool}. Choose a different artisan's tool.
+          </span>
+          <select
+            value={replacements[index] ?? ''}
+            onChange={event => {
+              const next = [...replacements];
+              next[index] = event.target.value;
+              setReplacements(next);
+            }}
+            className="mt-1 w-full rounded-lg border border-theme-primary bg-theme-primary px-3 py-2 text-theme-primary"
+          >
+            <option value="">Choose a tool</option>
+            {ARTISAN_TOOL_NAMES.filter(name => !owned.some(item => item.toLowerCase() === name.toLowerCase()) && !replacements.some((picked, pickedIndex) => pickedIndex !== index && picked === name)).map(name => (
+              <option key={name} value={name}>{name}</option>
+            ))}
+          </select>
+        </label>
+      ))}
+
       {/* Navigation */}
       <div className="flex justify-between pt-4">
         <button
@@ -92,7 +125,7 @@ export const StepSubclass: React.FC<StepSubclassProps> = ({
         </button>
         <button
           onClick={handleNext}
-          disabled={!selectedSubclass}
+          disabled={!selectedSubclass || !replacementsReady}
           className="px-6 py-3 bg-accent-red text-white font-semibold rounded-lg hover:bg-opacity-90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
         >
           Continue

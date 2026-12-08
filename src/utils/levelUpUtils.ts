@@ -6,7 +6,7 @@
  */
 
 import { resolveSpeciesGrants, speciesMovement } from './speciesGrantUtils';
-import { subclassFeaturesUpToLevel } from './subclassCatalog';
+import { subclassFeaturesUpToLevel, type SubclassFeatureMenu } from './subclassCatalog';
 import { applyOptionalFeatureGrants, getOptionalFeature, levelUpNeedsOptionalFeatures, resolveOptionalFeatureSlug } from './optionalFeatures';
 import { applyFeatAbilityIncreases, resolveFeatGrants } from './featGrantUtils';
 import { AbilityName, Character, CharacterClassEntry, LevelUpChoices, SkillName } from '../types/dnd';
@@ -15,7 +15,9 @@ import {
   LevelUpData,
   LevelUpRecord,
   FeatureChoice,
-  grantsASI
+  ResourceTracker,
+  grantsASI,
+  showsOnFeatureSheet,
 } from '../data/classProgression';
 import { fighter2024Progression } from '../data/progressions/fighter2024';
 import { paladin2024Progression } from '../data/progressions/paladin2024';
@@ -30,9 +32,10 @@ import { cleric2024Progression } from '../data/progressions/cleric2024';
 import { druid2024Progression } from '../data/progressions/druid2024';
 import { warlock2024Progression } from '../data/progressions/warlock2024';
 import { artificer2024Progression } from '../data/progressions/artificer2024';
-import { PROFICIENCY_BONUSES, CANTRIPS_KNOWN_BY_CLASS, findSpeciesByName, loadSpells, getFeatBySlug, getHitDieForClass, resolveFeatSlug, type AppSpell } from '../services/dataService';
-import { SPELL_LEARNING_RULES } from '../data/spellLearning';
-import { SPELL_SLOTS_BY_CLASS } from '../data/spellSlots';
+import { artificer2014Progression } from '../data/progressions/artificer2014';
+import { PROFICIENCY_BONUSES, CANTRIPS_KNOWN_BY_CLASS, editionSpellSlug, findSpeciesByName, getFeaturesByClass, loadSpells, getFeatBySlug, getHitDieForClass, resolveFeatSlug, type AppSpell } from '../services/dataService';
+import { BARD_SPELLS_KNOWN_2024, SPELL_LEARNING_RULES } from '../data/spellLearning';
+import { SPELL_SLOTS_BY_CLASS, slotsForClass } from '../data/spellSlots';
 import { normalizeSpellSlots } from './spellSlotUtils';
 import {
   classCastingAbility,
@@ -49,6 +52,7 @@ import {
 } from './multiclass';
 import { asList, asNumberList } from './normalizeCharacter';
 import { refreshDerivedStats } from './derivedStats';
+import { applySubclassProficiencies, artificerPreparedLimit, ensureArtificerResources, subclassGrantedSpells } from './artificer';
 
 /**
  * Get the class progression data for a given class
@@ -85,6 +89,9 @@ export function getClassProgression(classSlug: string, edition: '2014' | '2024' 
   if (classSlug === 'artificer' && edition === '2024') {
     return artificer2024Progression;
   }
+  if (classSlug === 'artificer' && edition === '2014') {
+    return artificer2014Progression;
+  }
   if (classSlug === 'paladin' && edition === '2024') {
     return paladin2024Progression;
   }
@@ -97,6 +104,11 @@ export function getClassProgression(classSlug: string, edition: '2014' | '2024' 
 
   // TODO: Add other class progressions as they are implemented
   return null;
+}
+
+/** Description of a base class feature, from that class's progression. */
+export function classFeatureDescription(classSlug: string, edition: '2014' | '2024', name: string): string | undefined {
+  return getClassProgression(classSlug, edition)?.features.find(feature => feature.name === name)?.description;
 }
 
 /** The catalog step is separate from the 2024 progression's invocation and metamagic lines. */
@@ -221,6 +233,9 @@ function addMulticlassSpellChoices(view: Character, fromClassLevel: number, toCl
   let newSpells = 0;
   if (rules?.spellbookCapacity) {
     newSpells = casting && fromClassLevel > 0 ? 2 : rules.spellbookCapacity[0];
+  } else if (classSlug === 'artificer') {
+    const modifier = view.abilities.INT.modifier;
+    newSpells = Math.max(0, artificerPreparedLimit(view.edition, toClassLevel, modifier) - artificerPreparedLimit(view.edition, fromClassLevel, modifier));
   } else {
     const table = rules?.spellsKnown ?? rules?.spellsPrepared;
     const at = (level: number) => (level > 0 ? table?.[level - 1] ?? 0 : 0);
@@ -247,7 +262,7 @@ function classLevelUpData(character: Character, fromLevel: number, toLevel: numb
   const progression = getClassProgression((character.classSlug || character.class).toLowerCase(), character.edition);
   if (!progression) {
     // Fallback for classes without progression data yet
-    return createFallbackLevelUpData(character, fromLevel, toLevel);
+    return createFallbackLevelUpData(character, fromLevel, toLevel, multiclass);
   }
 
   // Get features for the new level
@@ -264,69 +279,12 @@ function classLevelUpData(character: Character, fromLevel: number, toLevel: numb
   // Calculate HP gain
   const hitDie = progression.hitDie;
   const conModifier = character.abilities.CON.modifier;
-  const averageHpGain = Math.floor(parseInt(hitDie.substring(1)) / 2) + 1 + conModifier;
+  const averageHpGain = getAverageHPGain(hitDie, conModifier);
 
   // Calculate new proficiency bonus
   const newProficiencyBonus = PROFICIENCY_BONUSES[toLevel - 1];
 
-  // Calculate spell slot changes (for spellcasters)
-  let newSpellSlots: Record<string, number> | undefined;
-  let newCantripsKnown: number | undefined;
-  let newSpellsKnown: number | undefined;
-
-  if (character.spellcasting && !multiclass) {
-    const classSlug = primaryClassSlug(character);
-    const currentSlots = normalizeSpellSlots(classSlug, SPELL_SLOTS_BY_CLASS[classSlug]?.[fromLevel]);
-    const nextLevelSlots = normalizeSpellSlots(classSlug, SPELL_SLOTS_BY_CLASS[classSlug]?.[toLevel]);
-
-    // Check if spell slots changed
-    if (JSON.stringify(currentSlots) !== JSON.stringify(nextLevelSlots)) {
-      newSpellSlots = {};
-      nextLevelSlots.forEach((count, level) => {
-        if (level > 0 && count > (currentSlots[level] || 0)) {
-          newSpellSlots![`level${level}`] = count;
-        }
-      });
-    }
-
-    // Check if cantrips known changed
-    const currentCantrips = (CANTRIPS_KNOWN_BY_CLASS as Record<string, Record<string, number>>)[classSlug]?.[fromLevel.toString()] || 0;
-    const nextCantrips = (CANTRIPS_KNOWN_BY_CLASS as Record<string, Record<string, number>>)[classSlug]?.[toLevel.toString()] || 0;
-    if (nextCantrips > currentCantrips) {
-      newCantripsKnown = nextCantrips;
-    }
-
-    const learningRules = SPELL_LEARNING_RULES[classSlug];
-
-    // For known casters, calculate new spells known
-    if (character.spellcasting.spellcastingType === 'known' && learningRules?.spellsKnown) {
-      const currentSpellsKnown = character.spellcasting.spellsKnown?.length || 0;
-      const expectedSpellsKnown = learningRules.spellsKnown[toLevel - 1] || 0; // Array is 0-indexed
-      const spellsToLearn = Math.max(0, expectedSpellsKnown - currentSpellsKnown);
-      if (spellsToLearn > 0) {
-        newSpellsKnown = spellsToLearn;
-      }
-    }
-
-    // For prepared casters, surface additional prepared slots as spell choices
-    if (character.spellcasting.spellcastingType === 'prepared' && learningRules?.spellsPrepared) {
-      const currentPrepared = character.spellcasting.preparedSpells?.length || 0;
-      const expectedPrepared = learningRules.spellsPrepared[toLevel - 1] || 0;
-      const newPreparedSlots = Math.max(0, expectedPrepared - currentPrepared);
-      if (newPreparedSlots > 0) {
-        newSpellsKnown = (newSpellsKnown || 0) + newPreparedSlots;
-      }
-    }
-
-    // Add spell choice if appropriate
-    if (newCantripsKnown || newSpellsKnown) {
-      choices.push({
-        type: 'spells',
-        description: `Learn new spells at level ${toLevel}`,
-        count: (newCantripsKnown ? 1 : 0) + (newSpellsKnown || 0)
-      });
-    }
-  }
+  const spells = multiclass ? {} : singleClassSpellChanges(character, fromLevel, toLevel, choices);
 
   return {
     fromLevel,
@@ -335,24 +293,192 @@ function classLevelUpData(character: Character, fromLevel: number, toLevel: numb
     hitDie,
     conModifier,
     averageHpGain,
-    newSpellSlots,
-    newCantripsKnown,
-    newSpellsKnown,
+    ...spells,
     features: featuresAtLevel,
     requiresChoices: choices.length > 0,
     choices
   };
 }
 
+/** Slot, cantrip, and spell-pick changes for a single-class caster; pushes the spell choice onto `choices`. */
+function singleClassSpellChanges(
+  character: Character,
+  fromLevel: number,
+  toLevel: number,
+  choices: FeatureChoice[],
+): Pick<LevelUpData, 'newSpellSlots' | 'newCantripsKnown' | 'newSpellsKnown'> {
+  if (character.edition === '2014') {
+    return spellChanges2014(character, fromLevel, toLevel, choices);
+  }
+  return spellChangesDefault(character, fromLevel, toLevel, choices);
+}
+
+/** 2014 counts come from the class tables. Prepared clerics, druids, and paladins do not learn spells here. */
+function spellChanges2014(
+  character: Character,
+  fromLevel: number,
+  toLevel: number,
+  choices: FeatureChoice[],
+): Pick<LevelUpData, 'newSpellSlots' | 'newCantripsKnown' | 'newSpellsKnown'> {
+  let newSpellSlots: Record<string, number> | undefined;
+  let newCantripsKnown: number | undefined;
+  let newSpellsKnown: number | undefined;
+  if (!character.spellcasting) return { newSpellSlots, newCantripsKnown, newSpellsKnown };
+
+  const classSlug = primaryClassSlug(character);
+  const currentSlots = normalizeSpellSlots(classSlug, SPELL_SLOTS_BY_CLASS[classSlug]?.[fromLevel]);
+  const nextLevelSlots = normalizeSpellSlots(classSlug, SPELL_SLOTS_BY_CLASS[classSlug]?.[toLevel]);
+  if (JSON.stringify(currentSlots) !== JSON.stringify(nextLevelSlots)) {
+    newSpellSlots = {};
+    nextLevelSlots.forEach((count, level) => {
+      if (level > 0 && count > (currentSlots[level] || 0)) newSpellSlots![`level${level}`] = count;
+    });
+  }
+
+  const cantripTable = (CANTRIPS_KNOWN_BY_CLASS as Record<string, Record<string, number>>)[classSlug];
+  const cantripsAt = (level: number) => (level > 0 ? cantripTable?.[String(level)] ?? 0 : 0);
+  const cantripsGained = Math.max(0, cantripsAt(toLevel) - cantripsAt(fromLevel));
+  if (cantripsGained > 0) {
+    newCantripsKnown = cantripsAt(toLevel);
+    choices.push({
+      type: 'spells',
+      description: `Learn ${cantripsGained} cantrip${cantripsGained === 1 ? '' : 's'}`,
+      count: cantripsGained,
+    });
+  }
+
+  const learningRules = SPELL_LEARNING_RULES[classSlug];
+  const at = (table: number[] | undefined, level: number) => (level > 0 ? table?.[level - 1] ?? 0 : 0);
+  if (learningRules?.spellbookCapacity) {
+    const gained = Math.max(0, at(learningRules.spellbookCapacity, toLevel) - at(learningRules.spellbookCapacity, fromLevel));
+    if (gained > 0) {
+      newSpellsKnown = gained;
+      choices.push({
+        type: 'spells',
+        description: `Choose ${gained} wizard spell${gained === 1 ? '' : 's'}`,
+        count: gained,
+      });
+    }
+  } else if (character.spellcasting.spellcastingType === 'prepared' && classSlug === 'artificer') {
+    const modifier = character.abilities.INT.modifier;
+    const gained = Math.max(0, artificerPreparedLimit(character.edition, toLevel, modifier) - artificerPreparedLimit(character.edition, fromLevel, modifier));
+    if (gained > 0) {
+      newSpellsKnown = gained;
+      choices.push({
+        type: 'spells',
+        description: `Prepare ${gained} more spell${gained === 1 ? '' : 's'}`,
+        count: gained,
+      });
+    }
+  } else if (character.spellcasting.spellcastingType === 'known' && learningRules?.spellsKnown) {
+    const gained = Math.max(0, at(learningRules.spellsKnown, toLevel) - at(learningRules.spellsKnown, fromLevel));
+    if (gained > 0) {
+      newSpellsKnown = gained;
+      const secrets = classSlug === 'bard' && (toLevel === 10 || toLevel === 14 || toLevel === 18);
+      choices.push({
+        type: 'spells',
+        description: secrets
+          ? `Choose ${gained} spell${gained === 1 ? '' : 's'} from any class`
+          : `Learn ${gained} ${character.class} spell${gained === 1 ? '' : 's'}`,
+        count: gained,
+      });
+    }
+  }
+
+  return { newSpellSlots, newCantripsKnown, newSpellsKnown };
+}
+
+/** 2024 counts. Prepared clerics, druids, paladins, rangers, and warlocks do not learn spells here. */
+function spellChangesDefault(
+  character: Character,
+  fromLevel: number,
+  toLevel: number,
+  choices: FeatureChoice[],
+): Pick<LevelUpData, 'newSpellSlots' | 'newCantripsKnown' | 'newSpellsKnown'> {
+  let newSpellSlots: Record<string, number> | undefined;
+  let newCantripsKnown: number | undefined;
+  let newSpellsKnown: number | undefined;
+  if (!character.spellcasting) return { newSpellSlots, newCantripsKnown, newSpellsKnown };
+
+  const classSlug = primaryClassSlug(character);
+  const currentSlots = normalizeSpellSlots(classSlug, slotsForClass(classSlug, fromLevel, character.edition));
+  const nextLevelSlots = normalizeSpellSlots(classSlug, slotsForClass(classSlug, toLevel, character.edition));
+  if (JSON.stringify(currentSlots) !== JSON.stringify(nextLevelSlots)) {
+    newSpellSlots = {};
+    nextLevelSlots.forEach((count, level) => {
+      if (level > 0 && count > (currentSlots[level] || 0)) newSpellSlots![`level${level}`] = count;
+    });
+  }
+
+  const cantripTable = (CANTRIPS_KNOWN_BY_CLASS as Record<string, Record<string, number>>)[classSlug];
+  const cantripsAt = (level: number) => (level > 0 ? cantripTable?.[String(level)] ?? 0 : 0);
+  const cantripsGained = Math.max(0, cantripsAt(toLevel) - cantripsAt(fromLevel));
+  if (cantripsGained > 0) {
+    newCantripsKnown = cantripsAt(toLevel);
+    choices.push({
+      type: 'spells',
+      description: `Learn ${cantripsGained} cantrip${cantripsGained === 1 ? '' : 's'}`,
+      count: cantripsGained,
+    });
+  }
+
+  const learningRules = SPELL_LEARNING_RULES[classSlug];
+  const at = (table: number[] | undefined, level: number) => (level > 0 ? table?.[level - 1] ?? 0 : 0);
+  if (learningRules?.spellbookCapacity) {
+    const gained = Math.max(0, at(learningRules.spellbookCapacity, toLevel) - at(learningRules.spellbookCapacity, fromLevel));
+    if (gained > 0) {
+      newSpellsKnown = gained;
+      choices.push({
+        type: 'spells',
+        description: `Choose ${gained} wizard spell${gained === 1 ? '' : 's'}`,
+        count: gained,
+      });
+    }
+  } else if (character.spellcasting.spellcastingType === 'prepared' && classSlug === 'artificer') {
+    const modifier = character.abilities.INT.modifier;
+    const gained = Math.max(0, artificerPreparedLimit(character.edition, toLevel, modifier) - artificerPreparedLimit(character.edition, fromLevel, modifier));
+    if (gained > 0) {
+      newSpellsKnown = gained;
+      choices.push({
+        type: 'spells',
+        description: `Prepare ${gained} more spell${gained === 1 ? '' : 's'}`,
+        count: gained,
+      });
+    }
+  } else if (classSlug === 'bard' || classSlug === 'sorcerer') {
+    const table = classSlug === 'bard' ? BARD_SPELLS_KNOWN_2024 : learningRules?.spellsKnown;
+    const gained = Math.max(0, at(table, toLevel) - at(table, fromLevel));
+    if (gained > 0) {
+      newSpellsKnown = gained;
+      const secrets = classSlug === 'bard' && (toLevel === 10 || toLevel === 18);
+      const plural = gained === 1 ? '' : 's';
+      choices.push({
+        type: 'spells',
+        description: secrets
+          ? (toLevel === 18
+            ? `Choose ${gained} spell${plural} from any class`
+            : `Choose ${gained} spell${plural} from the Bard, Cleric, Druid, or Wizard list`)
+          : `Learn ${gained} ${character.class} spell${plural}`,
+        count: gained,
+      });
+    }
+  }
+
+  return { newSpellSlots, newCantripsKnown, newSpellsKnown };
+}
+
 /**
  * Fallback level-up calculation for classes without progression data
  */
+const SKIPPED_SRD_FEATURES = new Set(['Ability Score Improvement', 'Fighting Style']);
+
 function createFallbackLevelUpData(
   character: Character,
   fromLevel: number,
-  toLevel: number
+  toLevel: number,
+  multiclass: boolean,
 ): LevelUpData {
-  const classSlug = character.class.toLowerCase();
+  const classSlug = (character.classSlug || character.class).toLowerCase();
 
   // Determine hit die based on class
   const hitDieMap: Record<string, string> = {
@@ -372,18 +498,39 @@ function createFallbackLevelUpData(
   const hitDie = hitDieMap[classSlug] || 'd8';
 
   const conModifier = character.abilities.CON.modifier;
-  const averageHpGain = Math.floor(parseInt(hitDie.substring(1)) / 2) + 1 + conModifier;
+  const averageHpGain = getAverageHPGain(hitDie, conModifier);
   const newProficiencyBonus = PROFICIENCY_BONUSES[toLevel - 1];
 
-  // Check for ASI/Feat
   const choices: FeatureChoice[] = [];
-  if (grantsASI(toLevel, classSlug)) {
+  if (grantsASI(toLevel, classSlug, character.edition)) {
     choices.push({
       type: 'asi',
       description: 'Increase ability scores or choose a feat',
       count: 2
     });
   }
+
+  const features = getFeaturesByClass(classSlug, toLevel)
+    .filter(feature => feature.level === toLevel && !SKIPPED_SRD_FEATURES.has(feature.name))
+    .map(feature => {
+      if (feature.name === 'Expertise') {
+        const specific = feature.featureSpecific as { expertise_options?: { choose?: number } } | undefined;
+        const count = specific?.expertise_options?.choose ?? 2;
+        choices.push({
+          type: 'skill-expertise',
+          description: `Choose ${count} skills for Expertise`,
+          count,
+        });
+      }
+      return {
+        level: feature.level,
+        name: feature.name,
+        description: feature.desc.join('\n'),
+        automatic: true,
+      };
+    });
+
+  const spells = multiclass ? {} : singleClassSpellChanges(character, fromLevel, toLevel, choices);
 
   return {
     fromLevel,
@@ -392,7 +539,8 @@ function createFallbackLevelUpData(
     hitDie,
     conModifier,
     averageHpGain,
-    features: [],
+    ...spells,
+    features,
     requiresChoices: choices.length > 0,
     choices
   };
@@ -401,7 +549,7 @@ function createFallbackLevelUpData(
 /**
  * Determine which wizard steps are needed for a level-up
  */
-export function getLevelUpSteps(levelUpData: LevelUpData): string[] {
+export function getLevelUpSteps(levelUpData: LevelUpData, featureMenus: readonly SubclassFeatureMenu[] = []): string[] {
   const steps: string[] = ['overview', 'hp'];
 
   // Check for ASI/Feat choice
@@ -417,8 +565,32 @@ export function getLevelUpSteps(levelUpData: LevelUpData): string[] {
     steps.push('subclass');
   }
 
+  featureMenus.forEach((_, index) => {
+    steps.push(`feature-option-${index}`);
+  });
+
   if (levelUpData.optionalFeaturePicks) {
     steps.push('optional-features');
+  }
+
+  if (levelUpData.choices.some(choice => choice.type === 'skill-expertise')) {
+    steps.push('expertise');
+  }
+
+  if (levelUpData.choices.some(choice => choice.type === 'weapon-mastery')) {
+    steps.push('weapon-mastery');
+  }
+
+  if (levelUpData.choices.some(choice => choice.type === 'spell-mastery')) {
+    steps.push('spell-mastery');
+  }
+
+  if (levelUpData.choices.some(choice => choice.type === 'signature-spells')) {
+    steps.push('signature-spells');
+  }
+
+  if (levelUpData.choices.some(choice => choice.type === 'mystic-arcanum')) {
+    steps.push('mystic-arcanum');
   }
 
   // Check for spell choices - create separate steps for each spell choice
@@ -548,12 +720,33 @@ export function applyLevelUp(
   if (choices.subclassChosen && isPrimaryClass) {
     updatedCharacter.subclass = choices.subclassChosen;
   }
+  const classLevelNow = classEntries.find(entry => entry.classSlug === classSlug)?.level ?? levelUpData.toLevel;
+  const subclassNow = classEntries.find(entry => entry.classSlug === classSlug)?.subclass ?? updatedCharacter.subclass;
+  if (classSlug === 'artificer') {
+    applySubclassProficiencies(updatedCharacter, subclassNow);
+    if (choices.artisanTools?.length) {
+      updatedCharacter.proficiencies = updatedCharacter.proficiencies ?? { armor: [], weapons: [], tools: [] };
+      updatedCharacter.proficiencies.tools = [...new Set([...(updatedCharacter.proficiencies.tools ?? []), ...choices.artisanTools])];
+    }
+    if (updatedCharacter.spellcasting && subclassNow) {
+      const granted = subclassGrantedSpells(subclassNow, classLevelNow, !choices.subclassChosen);
+      const always = new Set([...(updatedCharacter.spellcasting.alwaysPrepared ?? []), ...granted]);
+      updatedCharacter.spellcasting.alwaysPrepared = [...always];
+      updatedCharacter.spellcasting.preparedSpells = (updatedCharacter.spellcasting.preparedSpells ?? []).filter(slug => !always.has(slug));
+    }
+  }
   updatedCharacter.srdFeatures = {
     classFeatures: updatedCharacter.srdFeatures?.classFeatures ?? [],
     subclassFeatures: multiclass
       ? classEntries.flatMap(entry => subclassFeaturesUpToLevel(entry.classSlug, entry.subclass, entry.level))
       : subclassFeaturesUpToLevel(updatedCharacter.classSlug, updatedCharacter.subclass, updatedCharacter.level),
   };
+  if (choices.subclassFeatureChoices && Object.keys(choices.subclassFeatureChoices).length > 0) {
+    updatedCharacter.subclassFeatureChoices = {
+      ...(updatedCharacter.subclassFeatureChoices ?? {}),
+      ...choices.subclassFeatureChoices,
+    };
+  }
 
   // Apply fighting style. A second class's style is kept with the optional features below,
   // and a style this class already has is left where it is.
@@ -588,21 +781,23 @@ export function applyLevelUp(
   // Apply spell slot increases
   if (!multiclass && levelUpData.newSpellSlots && updatedCharacter.spellcasting) {
     const classSlug = primaryClassSlug(character);
-    const newSlots = normalizeSpellSlots(classSlug, SPELL_SLOTS_BY_CLASS[classSlug]?.[levelUpData.toLevel]);
+    const newSlots = normalizeSpellSlots(classSlug, slotsForClass(classSlug, levelUpData.toLevel, updatedCharacter.edition));
     const used = asNumberList(updatedCharacter.spellcasting.usedSpellSlots);
     updatedCharacter.spellcasting.spellSlots = newSlots;
     updatedCharacter.spellcasting.usedSpellSlots = newSlots.map((max, level) => Math.min(used[level] ?? 0, max));
   }
 
-  // Apply spells learned
-  if (choices.spellsLearned && updatedCharacter.spellcasting) {
+  // Apply spells learned. Store this character's edition of each spell so the
+  // sheet picker, which lists that edition, shows them as already chosen.
+  const spellsLearned = choices.spellsLearned?.map(slug => editionSpellSlug(slug, updatedCharacter.edition));
+  if (spellsLearned && updatedCharacter.spellcasting) {
     // Load spell data to separate cantrips from leveled spells
       const allSpells: AppSpell[] = loadSpells();
-      const cantrips = choices.spellsLearned.filter((spellSlug: string) => {
+      const cantrips = spellsLearned.filter((spellSlug: string) => {
         const spell = allSpells.find((s: AppSpell) => s.slug === spellSlug);
         return spell && spell.level === 0;
       });
-      const leveledSpells = choices.spellsLearned.filter((spellSlug: string) => {
+      const leveledSpells = spellsLearned.filter((spellSlug: string) => {
         const spell = allSpells.find((s: AppSpell) => s.slug === spellSlug);
         return spell && spell.level > 0;
       });
@@ -630,6 +825,9 @@ export function applyLevelUp(
           updatedCharacter.spellcasting.spellbook = [];
         }
         updatedCharacter.spellcasting.spellbook.push(...leveledSpells);
+        updatedCharacter.spellcasting.preparedSpells = [
+          ...new Set([...(updatedCharacter.spellcasting.preparedSpells ?? []), ...leveledSpells]),
+        ];
       } else {
         updatedCharacter.spellcasting.preparedSpells = [
           ...new Set([...(updatedCharacter.spellcasting.preparedSpells ?? []), ...leveledSpells]),
@@ -640,24 +838,31 @@ export function applyLevelUp(
     // Keep this class's sheet picks in step once it has its own record.
     const record = updatedCharacter.spellcasting.classSpells?.[classSlug];
     if (record) {
-      const wizardBook = classCastingType(classSlug, updatedCharacter.edition) === 'wizard';
       updatedCharacter.spellcasting.classSpells = {
         ...updatedCharacter.spellcasting.classSpells,
         [classSlug]: {
           cantrips: [...new Set([...record.cantrips, ...cantrips])],
-          spells: wizardBook ? record.spells : [...new Set([...record.spells, ...leveledSpells])],
+          spells: [...new Set([...record.spells, ...leveledSpells])],
         },
       };
     }
+  }
+
+  if (classSlug === 'artificer' && updatedCharacter.spellcasting?.alwaysPrepared?.length) {
+    const always = new Set(updatedCharacter.spellcasting.alwaysPrepared);
+    updatedCharacter.spellcasting.preparedSpells = (updatedCharacter.spellcasting.preparedSpells ?? []).filter(slug => !always.has(slug));
   }
 
   // Apply automatic features. Only names added now are recorded, so level down does not
   // delete an earlier feature that shares the name.
   const featuresGained: string[] = [];
   levelUpData.features
-    .filter(f => f.automatic)
+    .filter(showsOnFeatureSheet)
     .forEach(feature => {
-      const name = featureEntryName(feature.name, multiclass && !isPrimaryClass, levelUpData.className);
+      const base = featureEntryName(feature.name, multiclass && !isPrimaryClass, levelUpData.className);
+      const name = updatedCharacter.featuresAndTraits.classFeatures.includes(base)
+        ? `${base} (${feature.level})`
+        : base;
       if (!updatedCharacter.featuresAndTraits.classFeatures.includes(name)) {
         updatedCharacter.featuresAndTraits.classFeatures.push(name);
         featuresGained.push(name);
@@ -695,6 +900,23 @@ export function applyLevelUp(
     }
   });
 
+  if (classSlug === 'artificer') ensureArtificerResources(updatedCharacter);
+  applyExpertise(updatedCharacter, choices.expertiseChosen);
+  if (choices.weaponMasteriesChosen?.length) {
+    updatedCharacter.weaponMastery = [...new Set([...(updatedCharacter.weaponMastery ?? []), ...choices.weaponMasteriesChosen])];
+  }
+  if (choices.spellMasteryChosen) {
+    updatedCharacter.spellMastery = choices.spellMasteryChosen;
+  }
+  if (choices.signatureSpellsChosen?.length) {
+    updatedCharacter.signatureSpells = choices.signatureSpellsChosen;
+  }
+  if (choices.mysticArcanumChosen) {
+    updatedCharacter.mysticArcanum = [...(updatedCharacter.mysticArcanum ?? []), choices.mysticArcanumChosen];
+  }
+  if (updatedCharacter.edition === '2014') scale2014Resources(updatedCharacter, classSlug, classLevelNow);
+  if (updatedCharacter.edition === '2024') scale2024Resources(updatedCharacter, classSlug, classLevelNow);
+
   // Record level-up in history
   const levelUpRecord: LevelUpRecord = {
     level: levelUpData.toLevel,
@@ -707,7 +929,8 @@ export function applyLevelUp(
     asiChoices: choices.asiChoices,
     featChosen: choices.featChosen,
     subclassChosen: choices.subclassChosen,
-    spellsLearned: choices.spellsLearned,
+    subclassFeatureChoices: choices.subclassFeatureChoices,
+    spellsLearned,
     fightingStyleChosen: appliedFightingStyle,
     optionalFeaturesChosen: newlyOptional.length > 0 ? newlyOptional : undefined,
     featuresGained,
@@ -757,6 +980,13 @@ export function undoLevelUpRecord(character: Character, record: LevelUpRecord): 
     }
   }
 
+  if (record.subclassFeatureChoices) {
+    const rest = { ...(updated.subclassFeatureChoices ?? {}) };
+    Object.keys(record.subclassFeatureChoices).forEach(key => {
+      delete rest[key];
+    });
+    updated.subclassFeatureChoices = Object.keys(rest).length > 0 ? rest : undefined;
+  }
   if (record.subclassChosen) {
     if (updated.subclass === record.subclassChosen && record.classSlug === primaryClassSlug(updated)) {
       updated.subclass = null;
@@ -844,6 +1074,178 @@ export function getAverageHPGain(hitDie: string, conModifier: number): number {
   const dieSize = parseInt(hitDie.substring(1));
   const average = Math.floor(dieSize / 2) + 1;
   return Math.max(1, average + conModifier); // Minimum 1 HP
+}
+
+/** Double the proficiency bonus for skills chosen as Expertise this level. */
+function applyExpertise(character: Character, chosen: string[] | undefined): void {
+  if (!chosen || chosen.length === 0) return;
+  const bonus = character.proficiencyBonus;
+  const skills = { ...character.skills };
+  chosen.forEach(name => {
+    const skill = name as SkillName;
+    const entry = skills[skill];
+    if (!entry?.proficient || entry.expertise || character.expertiseSkills?.includes(skill)) return;
+    skills[skill] = { ...entry, expertise: true, value: entry.value + bonus };
+    character.expertiseSkills = [...(character.expertiseSkills ?? []), skill];
+  });
+  character.skills = skills;
+}
+
+const setResource = (character: Character, resource: ResourceTracker, keepSpent = false): void => {
+  const resources = character.resources ?? [];
+  const index = resources.findIndex(item => item.id === resource.id);
+  const currentUses = keepSpent && index >= 0
+    ? Math.min(resources[index].currentUses ?? resource.maxUses, resource.maxUses)
+    : resource.maxUses;
+  const next = { ...resource, currentUses };
+  character.resources = index >= 0
+    ? resources.map((item, itemIndex) => (itemIndex === index ? { ...item, ...next } : item))
+    : [...resources, next];
+};
+
+/** 2014 class resources that are a function of class level. */
+function scale2014Resources(character: Character, classSlug: string, level: number): void {
+  if (classSlug === 'barbarian') {
+    const maxUses = level >= 17 ? 6 : level >= 12 ? 5 : level >= 6 ? 4 : level >= 3 ? 3 : 2;
+    setResource(character, {
+      id: 'rage',
+      name: 'Rage',
+      description: 'Enter a primal rage for combat bonuses',
+      maxUses,
+      rechargeType: 'long-rest',
+    });
+  }
+  if (classSlug === 'monk' && level >= 2) {
+    setResource(character, {
+      id: 'ki',
+      name: 'Ki Points',
+      description: 'Mystic energy points for ki features',
+      maxUses: level,
+      rechargeType: 'short-rest',
+    });
+  }
+  if (classSlug === 'sorcerer' && level >= 2) {
+    setResource(character, {
+      id: 'sorcery-points',
+      name: 'Sorcery Points',
+      description: 'Points for creating magical effects',
+      maxUses: level,
+      rechargeType: 'long-rest',
+    });
+  }
+  if (classSlug === 'paladin') {
+    setResource(character, {
+      id: 'lay-on-hands',
+      name: 'Lay on Hands',
+      description: 'Pool of healing equal to paladin level × 5 HP',
+      maxUses: level * 5,
+      rechargeType: 'long-rest',
+    });
+  }
+  if (classSlug === 'cleric' && level >= 2) {
+    setResource(character, {
+      id: 'channel-divinity',
+      name: 'Channel Divinity',
+      description: 'Channel divine energy for various effects',
+      maxUses: level >= 18 ? 3 : level >= 6 ? 2 : 1,
+      rechargeType: 'short-rest',
+    });
+  }
+  if (classSlug === 'druid' && level >= 2 && level <= 19) {
+    setResource(character, {
+      id: 'wild-shape',
+      name: 'Wild Shape',
+      description: 'Transform into a beast',
+      maxUses: 2,
+      rechargeType: 'short-rest',
+    });
+  }
+}
+
+/** 2024 class resources that are a function of class level or an ability modifier. */
+function scale2024Resources(character: Character, classSlug: string, level: number, keepSpent = false): void {
+  const track = (resource: ResourceTracker) => setResource(character, resource, keepSpent);
+  if (classSlug === 'barbarian') {
+    track({
+      id: 'rage',
+      name: 'Rage',
+      description: 'Enter a rage',
+      maxUses: character.proficiencyBonus,
+      rechargeType: 'long-rest',
+    });
+  }
+  if (classSlug === 'monk' && level >= 2) {
+    track({
+      id: 'ki',
+      name: "Monk's Focus",
+      description: 'Focus points for monk features',
+      maxUses: level,
+      rechargeType: 'short-rest',
+    });
+  }
+  if (classSlug === 'sorcerer' && level >= 2) {
+    track({
+      id: 'sorcery-points',
+      name: 'Sorcery Points',
+      description: 'Points for metamagic and spell slots',
+      maxUses: level,
+      rechargeType: 'long-rest',
+    });
+  }
+  if (classSlug === 'paladin') {
+    track({
+      id: 'lay-on-hands',
+      name: 'Lay on Hands',
+      description: 'Healing pool',
+      maxUses: level * 5,
+      rechargeType: 'long-rest',
+    });
+  }
+  if (classSlug === 'cleric' && level >= 2) {
+    track({
+      id: 'channel-divinity',
+      name: 'Channel Divinity',
+      description: 'Channel divine power',
+      maxUses: Math.max(1, character.abilities.WIS.modifier),
+      rechargeType: 'short-rest',
+    });
+  }
+  if (classSlug === 'druid' && level >= 2) {
+    track({
+      id: 'wild-shape',
+      name: 'Wild Shape',
+      description: 'Take a beast form or summon a familiar',
+      maxUses: 2,
+      rechargeType: 'short-rest',
+    });
+  }
+  if (classSlug === 'fighter') {
+    const secondWind = level >= 10 ? 4 : level >= 4 ? 3 : 2;
+    track({
+      id: 'second-wind',
+      name: 'Second Wind',
+      description: 'Regain hit points as a bonus action',
+      maxUses: secondWind,
+      rechargeType: 'short-rest',
+    });
+  }
+  if (classSlug === 'bard') {
+    track({
+      id: 'bardic-inspiration',
+      name: 'Bardic Inspiration',
+      description: 'Grant an inspiration die',
+      maxUses: Math.max(1, character.abilities.CHA.modifier),
+      rechargeType: level >= 5 ? 'short-rest' : 'long-rest',
+    });
+  }
+}
+
+/** Correct 2024 resource totals for every class the character has. */
+export function apply2024ResourceScales(character: Character, keepSpent = false): void {
+  if (character.edition !== '2024') return;
+  getClassEntries(character).forEach(entry => {
+    scale2024Resources(character, entry.classSlug, entry.level, keepSpent);
+  });
 }
 
 const unionInto = <T,>(current: T[] | undefined, added: T[]): T[] | undefined =>

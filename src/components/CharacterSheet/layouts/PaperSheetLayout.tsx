@@ -1,6 +1,6 @@
 import React from 'react';
 import { CharacterSheetProps } from '../../../types/components';
-import { useSheetPage } from '../sheetPageState';
+import { characterHasSpellPage } from '../sheetPageState';
 import { formatClassAndLevel } from '../../../utils/multiclass';
 import {
   CharacterHeader,
@@ -8,12 +8,17 @@ import {
   CombatStatsPanel,
   AttacksAndActions,
   SpellcastingSection,
+  NotesSection,
+  SheetSections,
   EquipmentSection,
   ProficienciesAndLanguages,
   PaperCurrencyPanel,
   OfficialSkillsList,
   PaperAbilityScoresPanel,
+  FeaturesAndTraitsBox,
 } from '../index';
+import { ArtificerPanel } from '../ArtificerPanel';
+import { FeatureColumns } from '../FeaturesSection';
 
 /**
  * PaperSheetLayout - Classic D&D 5e Paper Character Sheet Layout
@@ -23,7 +28,7 @@ import {
  */
 export const PaperSheetLayout: React.FC<CharacterSheetProps> = (props) => {
   const { character } = props;
-  const { page } = useSheetPage();
+  const showSpells = characterHasSpellPage(character);
 
 
 
@@ -40,15 +45,10 @@ export const PaperSheetLayout: React.FC<CharacterSheetProps> = (props) => {
         onOpenDiceTray={props.onOpenDiceTray}
       />
 
-      {page === 'spells' ? (
-        <div data-theme="paper">
-          <SpellcastingSection
-            character={character}
-            onUpdateCharacter={props.onUpdateCharacter}
-            onSpellPreparation={() => {}}
-          />
-        </div>
-      ) : (
+      <SheetSections
+        variant="paper"
+        showSpells={showSpells}
+        sheet={(
       <>
       <div className="character-info-banner bg-[#fcf6e3] border-2 border-[#1e140a] rounded-sm p-4 shadow-md">
         <div className="grid grid-cols-12 gap-3">
@@ -199,29 +199,13 @@ export const PaperSheetLayout: React.FC<CharacterSheetProps> = (props) => {
 
         </div>
         </div>
-
-        <div className="bg-[#fcf6e3] border-2 border-[#1e140a] rounded-sm p-4 shadow-md">
-          <div className="text-xs font-cinzel font-bold text-[#3d2817] uppercase tracking-wide mb-3 pb-2 border-b border-[#1e140a]/20">
-            Equipment
-          </div>
-          <EquipmentSection
-            character={character}
-            onUpdateCharacter={props.onUpdateCharacter}
-            onEquipArmor={props.onEquipArmor}
-            onEquipWeapon={props.onEquipWeapon}
-            onUnequipItem={props.onUnequipItem}
-            onAddItem={props.onAddItem}
-            onRemoveItem={props.onRemoveItem}
-            setEquipmentModal={props.setEquipmentModal}
-            layoutMode="paper-sheet"
-          />
-        </div>
         </div>
 
         {/* ========================================
             RIGHT COLUMN - Personality, Features
             ======================================== */}
         <div className="col-span-4 self-stretch space-y-4">
+          <ArtificerPanel character={character} onUpdateCharacter={props.onUpdateCharacter} />
           {/* Personality Traits */}
           <div className="bg-[#fcf6e3] border-2 border-[#1e140a] rounded-sm p-3 shadow-md">
             <div className="text-xs font-cinzel font-bold text-[#3d2817] uppercase tracking-wide mb-2">Personality Traits</div>
@@ -254,36 +238,6 @@ export const PaperSheetLayout: React.FC<CharacterSheetProps> = (props) => {
             </div>
           </div>
 
-          {/* Species Traits */}
-          <div className="bg-[#fcf6e3] border-2 border-[#1e140a] rounded-sm p-3 shadow-md">
-            <div className="text-xs font-cinzel font-bold text-[#3d2817] uppercase tracking-wide mb-2">Species Traits</div>
-            <div className="min-h-[60px] p-2 bg-[#f5ebd2] rounded-sm border border-[#1e140a]/20 text-sm space-y-1">
-              {character.featuresAndTraits?.speciesTraits && character.featuresAndTraits.speciesTraits.length > 0 ? (
-                character.featuresAndTraits.speciesTraits.map((trait, index) => (
-                  <div key={index} className="homemade-apple-regular text-[#3d2817] text-xs leading-tight">
-                    • {trait}
-                  </div>
-                ))
-              ) : (
-                <div className="homemade-apple-regular text-[#3d2817]/50 italic">No species traits</div>
-              )}
-            </div>
-            </div>
-
-           {/* Musical Instrument Proficiencies */}
-           {character.featuresAndTraits?.musicalInstrumentProficiencies && character.featuresAndTraits.musicalInstrumentProficiencies.length > 0 && (
-             <div className="bg-[#fcf6e3] border-2 border-[#1e140a] rounded-sm p-3 shadow-md">
-               <div className="text-xs font-cinzel font-bold text-[#3d2817] uppercase tracking-wide mb-2">Musical Instruments</div>
-               <div className="min-h-[40px] p-2 bg-[#f5ebd2] rounded-sm border border-[#1e140a]/20 text-sm space-y-1">
-                 {character.featuresAndTraits.musicalInstrumentProficiencies.map((instrument, index) => (
-                   <div key={index} className="homemade-apple-regular text-[#3d2817] text-xs leading-tight">
-                     • {instrument}
-                   </div>
-                 ))}
-               </div>
-             </div>
-           )}
-
            {/* Proficiencies & Languages */}
           <div className="bg-[#fcf6e3] border-2 border-[#1e140a] rounded-sm p-4 shadow-md">
             <div className="text-xs font-cinzel font-bold text-[#3d2817] uppercase tracking-wide mb-3 pb-2 border-b border-[#1e140a]/20">
@@ -302,7 +256,70 @@ export const PaperSheetLayout: React.FC<CharacterSheetProps> = (props) => {
         </div>
       </div>
       </>
-      )}
+        )}
+        features={(
+          <div data-theme="paper">
+            <FeatureColumns>
+            <FeaturesAndTraitsBox
+              character={character}
+              onFeatureClick={props.onFeatureClick}
+              onUpdateCharacter={props.onUpdateCharacter}
+            />
+            <div className="bg-[#fcf6e3] border-2 border-[#1e140a] rounded-sm p-3 shadow-md">
+              <div className="text-xs font-cinzel font-bold text-[#3d2817] uppercase tracking-wide mb-2">Species Traits</div>
+              <div className="min-h-[60px] p-2 bg-[#f5ebd2] rounded-sm border border-[#1e140a]/20 text-sm space-y-1">
+                {character.featuresAndTraits?.speciesTraits && character.featuresAndTraits.speciesTraits.length > 0 ? (
+                  character.featuresAndTraits.speciesTraits.map((trait, index) => (
+                    <div key={index} className="homemade-apple-regular text-[#3d2817] text-xs leading-tight">
+                      • {trait}
+                    </div>
+                  ))
+                ) : (
+                  <div className="homemade-apple-regular text-[#3d2817]/50 italic">No species traits</div>
+                )}
+              </div>
+            </div>
+            {character.featuresAndTraits?.musicalInstrumentProficiencies && character.featuresAndTraits.musicalInstrumentProficiencies.length > 0 && (
+              <div className="bg-[#fcf6e3] border-2 border-[#1e140a] rounded-sm p-3 shadow-md">
+                <div className="text-xs font-cinzel font-bold text-[#3d2817] uppercase tracking-wide mb-2">Musical Instruments</div>
+                <div className="min-h-[40px] p-2 bg-[#f5ebd2] rounded-sm border border-[#1e140a]/20 text-sm space-y-1">
+                  {character.featuresAndTraits.musicalInstrumentProficiencies.map((instrument, index) => (
+                    <div key={index} className="homemade-apple-regular text-[#3d2817] text-xs leading-tight">
+                      • {instrument}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+            </FeatureColumns>
+          </div>
+        )}
+        inventory={(
+          <div data-theme="paper">
+            <EquipmentSection
+              character={character}
+              onUpdateCharacter={props.onUpdateCharacter}
+              onEquipArmor={props.onEquipArmor}
+              onEquipWeapon={props.onEquipWeapon}
+              onUnequipItem={props.onUnequipItem}
+              onAddItem={props.onAddItem}
+              onRemoveItem={props.onRemoveItem}
+              setEquipmentModal={props.setEquipmentModal}
+              layoutMode="paper-sheet"
+            />
+          </div>
+        )}
+        spells={(
+          <div data-theme="paper">
+            <SpellcastingSection
+              character={character}
+              onUpdateCharacter={props.onUpdateCharacter}
+              onSpellPreparation={() => {}}
+            />
+          </div>
+        )}
+        notes={<NotesSection character={character} onUpdateCharacter={props.onUpdateCharacter} variant="paper" />}
+      />
     </div>
   );
 };

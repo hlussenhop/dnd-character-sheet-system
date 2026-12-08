@@ -2,7 +2,6 @@ import React from 'react';
 import { CharacterSheetProps } from '../../types/components';
 import { useLayout, useIsMobile } from '../../hooks';
 import { ModernStackedLayout, ClassicDndLayout, MobileLayout, PaperSheetLayout } from './layouts';
-import { SheetPageProvider } from './sheetPage';
 
 /**
  * CharacterSheet Wrapper
@@ -36,9 +35,5 @@ export const CharacterSheet: React.FC<CharacterSheetProps> = (props) => {
     }
   }
 
-  return (
-    <SheetPageProvider key={props.character.id} character={props.character}>
-      {layout}
-    </SheetPageProvider>
-  );
+  return layout;
 };

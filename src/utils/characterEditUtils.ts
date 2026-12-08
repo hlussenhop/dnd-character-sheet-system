@@ -1,7 +1,7 @@
 import { Character } from '../types/dnd';
 import { getModifier } from '../services/dataService';
 import { getSpellcastingType } from '../utils/spellUtils';
-import { SPELL_SLOTS_BY_CLASS } from '../data/spellSlots';
+import { slotsForClass } from '../data/spellSlots';
 import { normalizeSpellSlots } from './spellSlotUtils';
 import { asNumberList } from './normalizeCharacter';
 
@@ -17,6 +17,7 @@ interface FormCharacterData {
   /** Class slug, e.g. "cleric". */
   class: string;
   level: number;
+  edition?: '2014' | '2024';
   abilities: { STR: number; DEX: number; CON: number; INT: number; WIS: number; CHA: number };
   proficiencyBonus: number;
 }
@@ -45,7 +46,7 @@ export function buildCompleteSpellcasting(
   const proficiencyBonus = characterData.proficiencyBonus || 2; // Default to level 1
 
   // Calculate spell slots based on class and level
-  const spellSlots = normalizeSpellSlots(characterData.class, SPELL_SLOTS_BY_CLASS[characterData.class]?.[characterData.level]);
+  const spellSlots = normalizeSpellSlots(characterData.class, slotsForClass(characterData.class, characterData.level, characterData.edition ?? '2014'));
   const usedSpellSlots = new Array(spellSlots.length).fill(0);
 
   // Build the complete spellcasting object
@@ -82,6 +83,7 @@ export function keepEditedSpellcasting(
   classSlug: string,
   level: number,
   previousLevel: number,
+  edition: '2014' | '2024' = '2014',
 ): Character['spellcasting'] {
   const next: NonNullable<Character['spellcasting']> = {
     ...existing,
@@ -90,7 +92,7 @@ export function keepEditedSpellcasting(
   };
   if (level === previousLevel) return next;
 
-  const slots = normalizeSpellSlots(classSlug, SPELL_SLOTS_BY_CLASS[classSlug]?.[level]);
+  const slots = normalizeSpellSlots(classSlug, slotsForClass(classSlug, level, edition));
   if (!slots.some(count => count > 0)) return next;
   const used = asNumberList(existing.usedSpellSlots);
   return {
