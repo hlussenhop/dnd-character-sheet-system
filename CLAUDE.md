@@ -1,137 +1,133 @@
 # CLAUDE.md
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+Guidance for working in this repository. The app is a D&D 5e character creator and sheet, plus libraries for monsters, items, NPCs, and spellbooks. It is a React 19, TypeScript, and Vite single-page app.
 
-## Project Overview
+## What the app does
 
-DnD Character Sheet System is a **100% client-side** D&D 5e character creation and management application built with React 18, TypeScript, and Vite. All character data is stored in IndexedDB with no backend or server required.
+The top navigation is Characters, Monster Library, Item Library, NPC Library, and Spellbook.
 
-**Key Constraints:**
-- All data must remain client-side - no external API calls for character data
-- IndexedDB is the single source of truth for character persistence
-- The app must work completely offline after initial load
-- Rules content ships with the app. Small tables live in `/src/data/` and `/src/data/srd/`. Large catalogs are one JSON file per book under `/src/data/content/<lane>/` and load through `loadChunked()`. Do not statically import those catalogs from `dataService.ts` or the app entry. Size limits: app entry 500 KB gzip, static game data (`dataService-*.js`) 520 KB gzip.
+- **Characters.** Create a character with the step wizard or the personality generator, at level 1–20, under 2014 or 2024 rules. The sheet is the place to roll, track HP and spell slots, manage gear, level up, rest, and write notes. Characters can be exported and imported as JSON.
+- **Monster Library and encounters.** Browse the bestiary, save custom monsters and favorites, and build encounters. Encounter records stay in IndexedDB.
+- **Item Library.** Search mundane gear and magic items. Filters cover kind (gear or magic), edition, rarity, attunement, category, source book, and a gold cap.
+- **NPC Library.** Saved NPCs stay in IndexedDB.
+- **Spellbook.** A separate drag-and-drop spellbook (`@dnd-kit/core`), not the wizard's in-character spellbook.
 
-## Development Commands
+An account is required for characters. Signed-in characters live in Firebase Realtime Database and stay live on that account. Monsters, favorites, encounters, NPCs, and spellbooks stay in IndexedDB on this browser. Rules text ships with the app and is not fetched per character. After the first load, rules content works offline. Character sync needs the network.
 
-### Essential Commands
+`setStorageAdapter()` in `src/services/dbService.ts` lets an embedder such as NexusVTT replace storage. Until that happens, character reads and writes go through `src/services/firebase/characterCloud.ts`.
+
+## Key constraints
+
+- Do not statically import the large catalogs from `dataService.ts` or the app entry. Small tables live in `/src/data/` and `/src/data/srd/`. Large catalogs are one JSON file per book under `/src/data/content/<lane>/` and load through `loadChunked()`.
+- Size limits: app entry 500 KB gzip, static game data (`dataService-*.js`) 520 KB gzip.
+- 2014 and 2024 are separate records and separate code paths. The 2014 level-up resource scaler runs only when `edition === '2014'`. Do not fold that path into the 2024 one.
+- The live creation calculator is `calculateCharacterStats()` in `src/utils/characterCreationUtils.ts`. `src/services/characterService.ts` still has an older calculator; do not treat it as the path the wizard or the sheet uses.
+- Spell slots come from `src/data/spellSlots.ts` (`slotsForClass`, `SPELL_SLOT_TABLES`). Do not regenerate that module from `src/data/spellSlots.json`.
+- Empty local IndexedDB must not delete remote characters. `migrateLocalCharacters` only uploads local ids that are missing on the account, then removes those local copies.
+- Layout choice is session state in `LayoutContext` (default `'classic-dnd'`), not localStorage. `useIsMobile()` is `(max-width: 1023px)` and always renders `ModernStackedLayout`, even when Classic D&D is selected.
+- On the dark sheet, cards are `bg-theme-secondary` with no light perimeter. Inset panels use `bg-theme-tertiary` or the defined `bg-theme-tertiary/50`. The class `border-theme-border` is not defined, so `border border-theme-border` paints the page text color and looks white. `bg-theme-tertiary/40` and `bg-theme-quaternary/40` are not defined either. The paper sheet keeps its ink rules (`border-[#1e140a]` and similar).
+- Do not use `Array.at` or `== null`. `no-console` is a warning.
+
+## Development commands
+
 ```bash
-npm run dev          # Start dev server on http://localhost:3000
-npm run build        # TypeScript compile + Vite production build
-npm run preview      # Preview production build locally
-npm run lint         # Run ESLint on all TypeScript files
-npm test             # Run Vitest test suite
-npm test -- --ui     # Run tests with UI dashboard
+npm run dev          # Vite on http://localhost:3000
+npm run build        # TypeScript compile + production build into dist/
+npm run build:dev    # Faster debug bundle
+npm run preview      # Serve the production build
+npm run lint         # ESLint
+npm test             # Vitest, watch mode
+npm test -- --run    # Vitest once
+npm run test:ui      # Vitest UI
+npm run size-limit   # Bundle size guard
 ```
 
-### Testing
-```bash
-npm test                           # Run all tests in watch mode
-npm test -- --run                  # Run tests once (CI mode)
-npm test -- src/utils/spellUtils   # Run specific test file
-npm test -- --coverage             # Generate coverage report
-```
+Docker listens on 8080: `npm run docker:build`, `docker:run`, `docker:logs`, `docker:restart`, `docker:stop`.
 
-**Test Coverage Requirements:**
-- Statements: 80%
-- Branches: 75%
-- Functions: 80%
-- Lines: 80%
+Hosting deploy, when asked: `npm run build && firebase deploy --only hosting`. The Firebase project is `dnd-character-sheet-system` and hosting serves `dist/`. Hosting-only does not push `database.rules.json`.
 
-Configuration: `vitest.config.ts` with jsdom environment and `@testing-library/react`
-
-### Code Quality
-- ESLint config: `eslint.config.js` with TypeScript, React Hooks rules
-- `no-console: warn` - console statements trigger warnings
-- React Hooks exhaustive deps are enforced
-- TypeScript strict mode enabled in `tsconfig.json`
+Coverage gates in `vitest.config.ts`: statements 80%, branches 75%, functions 80%, lines 80%. Tests are co-located `*.test.ts` / `*.test.tsx`, Vitest plus Testing Library, setup in `src/test/setup.ts`.
 
 ## Architecture
 
-### State Management - Context API Pattern
+`src/main.tsx` renders `AppWithProviders` inside `BrowserRouter`. Providers, outermost first:
 
-The app uses React Context for global state, organized in `/src/context/`:
-
-1. **CharacterContext** - Character CRUD operations via IndexedDB
-2. **DiceContext** - 3D dice rendering and roll history
-3. **ModalContext** - Modal state management
-
-**Important:** All contexts are wired together in `src/main.tsx`:
 ```tsx
-<CharacterProvider>
-  <DiceProvider>
-    <ModalProvider>
-      <App />
-    </ModalProvider>
-  </DiceProvider>
-</CharacterProvider>
+<ThemeProvider>
+  <CharacterProvider>
+    <MonsterProvider>
+      <NPCProvider>
+        <DiceProvider>
+          <ModalProvider>
+            <LayoutProvider>
+              <App />
+            </LayoutProvider>
+          </ModalProvider>
+        </DiceProvider>
+      </NPCProvider>
+    </MonsterProvider>
+  </CharacterProvider>
+</ThemeProvider>
 ```
 
-### Data Flow Architecture
+`App.tsx` owns the open character, the level-up wizard, rests, equipment changes, and the library tabs.
 
 ```
-User Action
-    ↓
-Component (calls hook)
-    ↓
-Custom Hook (/src/hooks/*.ts)
-    ↓
-Service Layer (/src/services/*.ts)
-    ↓
-IndexedDB (dbService.ts), static tables (dataService.ts), or a lazy book chunk (contentChunks.ts)
+User action
+  → component
+  → hook in src/hooks/
+  → service in src/services/
+  → Firebase characters, IndexedDB (IndexedDbAdapter), static tables (dataService), or a lazy book chunk (contentChunks)
 ```
 
-### Service Layer (`/src/services/`)
+### Services
 
-- **dbService.ts** - IndexedDB operations (CRUD for characters, custom monsters, encounters, NPCs, and spellbooks)
-- **dataService.ts** - Static rules tables (classes, species, backgrounds, feats, subclasses, spells, equipment, the 2014 SRD monster list)
-- **contentChunks.ts** - Lazy loader for `src/data/content/<lane>/<SOURCE>.json`
-- **magicItems.ts** - Magic-item index and one source chunk at a time
-- **monsters.ts** - Monster index (`monsterIndex.json`) and one bestiary chunk at a time. The library uses this. `MONSTER_DATABASE` in `dataService.ts` is only the 2014 SRD slug set for the SRD Only filter
-- **characterService.ts** - Character stat calculations, leveling, resting
-- **diceService.ts** - Dice roll logic, history management, UUID generation
-- **SpellbookManager/** - Drag-and-drop spellbook creation & management UI powered by `@dnd-kit/core`
+- `dbService.ts` — storage facade. Characters go to Firebase unless an adapter was injected. Everything else goes to IndexedDB.
+- `firebase/characterCloud.ts` — auth, live character list, save, delete, and the one-time local migration.
+- `storage/IndexedDbAdapter.ts` — database `DnD Character Sheet System`, version 13. Stores: `characters`, `customMonsters`, `favoriteMonsters`, `encounters`, `npcs`, `spellbooks`. New schema changes increment `DB_VERSION` and run in `onupgradeneeded` here, not in a removed `dbService` migration.
+- `dataService.ts` — static rules tables. `MONSTER_DATABASE` is only the 2014 SRD slug set used by the SRD Only filter.
+- `contentChunks.ts` — lazy loader for `src/data/content/<lane>/<SOURCE>.json`.
+- `magicItems.ts` — magic-item index, then one source chunk at a time.
+- `monsters.ts` — `monsterIndex.json`, then one bestiary chunk at a time.
+- `themeService.ts` — `dark-colorful`, `light`, and `paper`.
 
-### Custom Hooks (`/src/hooks/`)
+### Character sheet
 
-All custom hooks are exported from `/src/hooks/index.ts`:
-- **useCharacterManagement** - Character CRUD with loading states
-- **useSpellcasting** - Spell slot tracking, preparation, learning
-- **useEquipment** - Inventory management, armor/weapon equipping
-- **useDiceRolling** - Roll creation, history, sound effects
-- **useModalState** - Generic modal open/close state
+`CharacterSheet` picks a layout:
 
-### Type System (`/src/types/dnd.ts`)
+| Condition | Layout |
+|---|---|
+| Viewport max-width 1023px | `ModernStackedLayout` |
+| `classic-dnd` | `ClassicDndLayout` |
+| `paper-sheet` | `PaperSheetLayout` |
+| `mobile` | `MobileLayout` |
+| `modern-stacked` or anything else | `ModernStackedLayout` |
 
-**Core Character Interface:**
-The `Character` interface is the canonical data structure for all saved characters. Key sections:
-- Basic stats (name, species, class, level, alignment)
-- Abilities (STR, DEX, CON, INT, WIS, CHA) with modifiers
-- 18 D&D skills with proficiency tracking
-- Optional spellcasting data (ability, slots, known/prepared spells)
-- Optional inventory and equipment
-- Optional feats, subclass, fighting style
+`SheetSections` is a sticky vertical index beside one long page, not a panel that swaps content. Labels are Sheet, Features, Inventory, Spells (only when the character has a spell page), and Notes. A click smooth-scrolls to that section, and the highlight follows scroll position. The selected label is red. On the dark theme the others match the sheet cards. On paper they stay parchment with an ink outline.
 
-**Character Creation:**
-`CharacterCreationData` is the intermediate structure used during the wizard flow. It gets transformed into a `Character` by `calculateCharacterStats()` in `characterService.ts`.
+Classic combat stats are four boxes: AC, Initiative, Speed, and Passive Perception. Passive Perception is `passiveScore(character, 'Perception')` in `src/utils/sheetStats.ts` (10 + the Perception bonus, +5 when the 2014 Observant feat is selected).
 
-### SRD Data Structure
+Attacks & Actions is built by `buildCombatOptions` in `src/utils/combatOptions.ts`. It lists equipped weapons, applicable class features, spells, and basic actions. Groups collapse. Features come before spells. Attack rows use the red kind color. A collapsed row is `bg-theme-tertiary` inside the `bg-theme-secondary` card.
 
-Located in `/src/data/srd/`:
-- `5e-SRD-Spells-Merged.json` - **Merged spell database** (2014 + 2024 editions)
-- `2014/` - Core D&D 5e 2014 SRD data (archived)
-- `2024/` - Updated 2024 rules (equipment)
-- `2018/`, `2020/`, `2020-egtw/` - Additional subclasses
-- `archive/` - **Archived original spell files**
+Inventory filters are All, Equipped, Weapons, Armor, Gear/Tools, Magic, and Custom. Magic includes a catalog magic item, an artificer replication, a custom item marked magical, and a weapon or armor given a magic bonus or the magical flag (`inventoryRowIsMagic` in `src/utils/weaponAttack.ts`). A +1 longbow stored as a mundane longbow plus `weaponCustom.magicBonus` counts.
 
-**Data Loading:**
-- The merged spell list is imported statically in `dataService.ts`. Each spell has `source: '2014' | '2024'`
-- Spell text, feat descriptions, background flavor, magic items, and monster stat blocks are lazy chunks
-- 2014 and 2024 stay separate records. Within one edition the newest printing wins and the others are listed on `sources`
+The progression card stores `character.experiencePoints` and, once the total reaches the next level threshold, opens the same level-up wizard as the header button. The wizard walks HP, class, subclass, ASI or feat, spells, fighting style, expertise, weapon mastery, spell mastery, signature spells, mystic arcanum, and optional class features. `applyLevelUp` in `src/utils/levelUpUtils.ts` writes the new level. One click advances one level; extra XP stays on the character so the next level can be taken after that.
+
+Other sheet surfaces: currency, attunement slots, hit dice, death saves, conditions, active equipment, proficiencies and languages, features and traits (including species, background, class, subclass, and artificer choices), and notes with a 1–3 column layout stored in localStorage.
+
+### Creation, edition, and stats
+
+`CharacterCreationData` becomes a `Character` through `calculateCharacterStats()` in `characterCreationUtils.ts`. Edition is `'2014' | '2024'` on both types. The wizard default is `'2024'` from `src/data/wizardConfig.json`. Class tables are loaded with `loadClasses(edition)`.
+
+2024 backgrounds grant an origin feat and ability bonuses. Species bonuses are not the 2014 racial array. The 2024 cleric chooses Divine Order at level 1 (`Character.divineOrder` of `'protector'` or `'thaumaturge'`) and a domain at level 3. A 2014 cleric chooses a domain at level 1 and has no Divine Order. Thaumaturge adds a cantrip; the Wisdom bonus to Arcana and Religion is not applied by the live calculator.
+
+Multiclass characters store `character.classes`. Spell slots, prepared limits, and the level-up class step go through `src/utils/multiclass.ts`. Sheet numbers that must match the books live in `src/utils/sheetStats.ts`: Jack of All Trades, initiative proficiency, save proficiency, spell save DC, spell attack, and passive scores. AC is `recalculateAC` in `src/utils/equipmentUtils.ts`. Hide armor is medium armor with stealth disadvantage.
+
+Known casters (bard, sorcerer, warlock, ranger) keep `spellsKnown`. Prepared casters (cleric, druid, paladin, artificer) prepare from the class list. The wizard keeps a `spellbook` and prepares from it. Spell text is a lazy chunk. The merged spell list in `dataService.ts` is `SPELL_DATABASE`, and each spell keeps its edition.
 
 ### Sourcebook catalogs
 
-Generated by `sourcebooks/build_*.py` from the inventory in `sourcebooks/content_inventory.json`. Regenerate the gap with `python3 sourcebooks/build_gap_report.py` (do not hand-edit `gap_report.md`).
+Generated by `sourcebooks/build_*.py` from `sourcebooks/content_inventory.json`. Regenerate the gap with `python3 sourcebooks/build_gap_report.py`. Do not hand-edit `gap_report.md`.
 
 | Catalog | Records | Where | Loader |
 |---|---|---|---|
@@ -146,463 +142,18 @@ Generated by `sourcebooks/build_*.py` from the inventory in `sourcebooks/content
 | Magic items | 2,243 | index plus `content/magic-items/` | `magicItems.ts` |
 | Monsters | 2,414 (2,239 inventory names) | `monsterIndex.json` plus `content/monsters/` | `monsters.ts` |
 
-The eight 2014 DMG monstrous species (Bullywug, Gnoll, Grimlock, Kuo-Toa, Merfolk, Skeleton, Troglodyte, Zombie) are in the expanded list. `SHOW_MONSTROUS_PLAYER_SPECIES` in `src/data/contentFlags.ts` is on; turning it off hides them from creation and leaves saved characters intact. The 12 missing species rows are older names already playable on another record (Yuan-ti Pureblood, three VGM aasimar, Elf (Drow), Gith, Deep Gnome, four SCAG half-elf descents, and the SCAG infernal tiefling). The missing feat is the 2024 Ability Score Improvement, which the wizard handles as an ASI step. The three missing classes are the Tasha's sidekicks (Expert, Spellcaster, Warrior), skipped on purpose. Magic-item app-only names are the old SRD gear labels. Monster app-only names are version stat blocks such as Battle Familiar (Brute).
+`SHOW_MONSTROUS_PLAYER_SPECIES` in `src/data/contentFlags.ts` is on. Turning it off hides the eight 2014 DMG monstrous species from creation and leaves saved characters intact. The missing species rows are older names already playable on another record. The missing feat is the 2024 Ability Score Improvement, which the wizard handles as an ASI step. The three missing classes are the Tasha's sidekicks, skipped on purpose.
 
-### Component Organization
+New rows for an existing lane go through that lane's `sourcebooks/build_*.py`. A large list is a chunk under `src/data/content/`, not a new static import.
 
-```
-/src/components/
-├── CharacterCreationWizard/  # Multi-step character creation flow
-├── CharacterList/            # Character dashboard/card grid
-├── CharacterSheet/           # Full character sheet view
-└── DiceSystem/               # 3D dice box integration
-```
+### Dice
 
-**Modal Components:** Standalone modal components in `/src/components/` (e.g., `SpellPreparationModal.tsx`, `AbilityScoreIncreaseModal.tsx`) handle character interactions.
+`@3d-dice/dice-box` v1.1.4 is configured in `src/components/DiceSystem/DiceBox3D.tsx`. The dev server sends `Cross-Origin-Embedder-Policy: require-corp` and `Cross-Origin-Opener-Policy: same-origin`. Roll history is localStorage key `5e-forge-rolls`, capped at 10. Sounds live in `src/utils/diceSounds.ts`.
 
-### Dice System
+## Adding a character field
 
-**3D Dice Integration:**
-- Uses `@3d-dice/dice-box` v1.1.4 library for physics-based 3D dice
-- Configured in `/src/components/DiceSystem/DiceBox3D.tsx`
-- Uses v1.1.x API with `container` property for initialization
-- CORS headers required in dev server (see `vite.config.ts`):
-  - `Cross-Origin-Embedder-Policy: require-corp`
-  - `Cross-Origin-Opener-Policy: same-origin`
-- Dice sounds managed in `/src/utils/diceSounds.ts`
-
-**DiceBox Configuration (v1.1.x API):**
-- **Container**: `'#dice-box'` selector
-- **Asset Path**: `/assets/dice-box/` for 3D models and textures
-- **Physics Settings**:
-  - Gravity: 1, Friction: 0.8, Restitution: 0.6
-  - Linear Damping: 0.4, Angular Damping: 0.4
-  - Spin Force: 3, Throw Force: 4, Starting Height: 8
-- **Visual Settings**: Enable Shadows, Scale: 6
-- **Timing**: Settle Timeout: 5000ms
-
-**Canvas Management:**
-- 50% viewport sizing (width/height) with proper canvas positioning
-- Lazy initialization on first roll to improve performance
-- Auto-hide after 5 seconds with opacity transitions
-- Click-to-dismiss overlay with backdrop blur effect
-
-**Roll Types Supported:**
-- `ability`: Ability checks (STR, DEX, CON, INT, WIS, CHA)
-- `skill`: Skill checks with proficiency tracking
-- `initiative`: Initiative rolls with DEX modifier
-- `saving-throw`: Saving throws with proficiency bonus
-- `attack`: Weapon/spell attack rolls
-- `complex`: Damage rolls, advantage/disadvantage, custom notations
-
-**Roll History:**
-- Persisted in localStorage (not IndexedDB) as `5e-forge-rolls`
-- Maximum 10 rolls retained (FIFO)
-- Roll data includes: ID, type, label, notation, results, modifier, total, critical status, timestamp
-- Components: `RollHistoryModal.tsx` (full history), `RollHistoryTicker.tsx` (recent rolls display)
-- **3D Visualization Sync**: DiceBox generates random results, then roll history is updated with actual dice values for perfect synchronization
-
-**Level-Aware Character Creation**:
-- **Level 1-2**: Class selection only, subclass preview (unlocked at level 3)
-- **Level 3+**: Class and subclass selection required
-- **Level 4+**: Ability Score Improvements and Feats available
-- **Dynamic UI**: Steps and options adapt based on selected character level
-
-**Sound Effects:**
-- Roll sounds based on dice count (1-4 dice variations)
-- Critical success/failure audio cues with 300ms delay
-- Sound files managed in `/src/utils/diceSounds.ts`
-
-**Error Handling:**
-- User-facing error display for DiceBox initialization failures
-- Graceful fallback if 3D dice unavailable
-- Console logging for debugging with 🎲 emoji prefixes
-
-**DiceRollerModal Integration:**
-- Standalone dice roller with its own DiceBox instance
-- Pre-calculates dice results for consistent 3D visualization
-- Supports multiple dice types simultaneously (d4, d6, d8, d10, d12, d20, d100)
-- Displays immediate results with modifier calculations
-- Results are synchronized between 3D dice and displayed values
-
-## Critical Data Rules
-
-### Spellcasting System
-
-**Three Spellcasting Types:**
-1. **Known Casters** (Bard, Sorcerer, Warlock, Ranger)
-   - Fixed spell list in `spellsKnown[]`
-   - Cannot change spells without leveling
-
-2. **Prepared Casters** (Cleric, Druid, Paladin, Artificer)
-   - Access to full class spell list
-   - Daily preparation in `preparedSpells[]`
-   - Can change prepared spells after long rest
-
-3. **Wizard (Special Case)**
-   - Permanent `spellbook[]` (starts with 6 spells)
-   - Daily `preparedSpells[]` selected from spellbook
-   - Can add spells to spellbook permanently
-
-**Spell Data Location:**
-- Spell slots by class/level: `/src/data/spellSlots.ts`
-- Cantrips known: `/src/data/cantrips.ts`
-- Spell database: **Merged 2014+2024 SRD** loaded in `dataService.ts` as `SPELL_DATABASE`
-- Source tracking: Each spell has `source` field ('2014' or '2024')
-
-### Edition System (2014 vs 2024 Rules)
-
-**Edition Support:**
-The app supports both D&D 2014 (original 5e) and 2024 (revised 5e) rules through an edition system.
-
-**Edition Type:**
-- Defined as `type Edition = '2014' | '2024'` in `/src/types/dnd.ts`
-- Stored in `Character.edition` and `CharacterCreationData.edition`
-- Default edition: `'2024'` (set in `/src/data/wizardConfig.json`)
-
-**Edition Selection:**
-- User selects edition in Step0Level of character creation wizard
-- Edition selector with visual toggle between 2014 and 2024 rules
-- Edition choice affects class features, subclass timing, and proficiencies
-
-**Edition-Specific Class Data:**
-- 2014 classes: `/src/data/srd/2014/5e-SRD-Classes.json`
-- 2024 classes: `/src/data/srd/2024/5e-SRD-Classes.json`
-- `loadClasses(edition?: Edition)` merges both and filters by edition if specified
-- Each class has `edition` field to identify its rule set
-
-### 2024 Cleric - Divine Order System
-
-**Divine Order Feature (Level 1):**
-The 2024 Cleric has a unique Level 1 feature called Divine Order, replacing the 2014 Cleric's Level 1 Divine Domain.
-
-**Two Divine Order Choices:**
-
-1. **Protector** - Battle-focused divine warrior
-   - **Proficiencies:** Heavy Armor, Martial Weapons
-   - **Implementation:** Added to `character.proficiencies.armor` and `character.proficiencies.weapons`
-   - **Stored in:** `Character.divineOrder = 'protector'`
-
-2. **Thaumaturge** - Magic and knowledge focused
-   - **Benefits:**
-     - +1 Cantrip known (total 4 at level 1 instead of 3)
-     - Add WIS modifier to Arcana skill checks
-     - Add WIS modifier to Religion skill checks
-   - **Implementation:**
-     - Cantrip bonus in `Step4Spells.tsx` (line 85-88)
-     - Skill bonuses: not currently applied by the live calculator (`characterCreationUtils.ts`)
-   - **Stored in:** `Character.divineOrder = 'thaumaturge'`
-
-**Divine Order Selection:**
-- Displayed in `Step3Class.tsx` (line 249-312)
-- Required for 2024 Clerics before proceeding
-- Validation in next button disabled logic (line 401)
-- Stored in character features list with description
-
-**Subclass Timing Differences:**
-- **2014 Cleric:** Divine Domain at Level 1
-- **2024 Cleric:** Divine Domain at Level 3
-- Implementation: Dynamic subclass level requirement in `Step3Class.tsx` (line 320-323)
-
-**Character Creation Flow (2024 Cleric):**
-1. Select Level (1-20)
-2. Select Edition: 2024
-3. Select Cleric class
-4. **Choose Divine Order** (Protector or Thaumaturge) - Level 1 feature
-5. Choose Divine Domain (Life, War, etc.) - Only if Level 3+
-6. Select skills
-7. Select spells (cantrip count adjusted for Thaumaturge)
-8. Complete character
-
-**Key Files:**
-- Types: `/src/types/dnd.ts` (Edition type, divineOrder field)
-- Class Data: `/src/data/srd/2024/5e-SRD-Classes.json`
-- Divine Order UI: `/src/components/CharacterCreationWizard/steps/Step3Class.tsx`
-- Edition Selector: `/src/components/CharacterCreationWizard/steps/Step0Level.tsx`
-- Cantrip Adjustment: `/src/components/CharacterCreationWizard/steps/Step4Spells.tsx`
-- Character Calculation: `/src/utils/spellUtils.ts`, `/src/services/characterService.ts`
-
-**Testing:**
-- See `/TESTING_2024_CLERIC.md` for comprehensive test scenarios
-- Test both Protector and Thaumaturge paths
-- Verify 2014 Cleric still works correctly (domain at Level 1, no Divine Order)
-
-### 2024 PHB Complete Implementation
-
-The application now fully supports D&D 2024 Player's Handbook rules with comprehensive character creation features:
-
-#### **Species System (2024)**
-- **10 Core Species**: All species updated with 2024 traits and lineage options
-- **Elf Lineages**: High Elf (prestidigitation/misty step), Wood Elf (speed/druidcraft), Drow (darkvision/dancing lights)
-- **Dragonborn Ancestry**: 10 chromatic/metallic dragon color options with breath weapons
-- **Dwarf/Halfling Subspecies**: Hill dwarf (wisdom), Mountain dwarf (strength), Lightfoot halfling (charisma), Stout halfling (constitution)
-- **Feat-Based Species**: Human (versatile), Tiefling (fiendish legacy), Aasimar (celestial revelation), Goliath (giant ancestry)
-- **Species Feat Options**: Some species offer choice between multiple feat options
-
-#### **Background System (2024)**
-- **12 Origin Backgrounds**: Each grants specific Origin Feats and ability score bonuses
-- **Origin Feats by Background**:
-  - Acolyte: Magic Initiate
-  - Charlatan: Skilled
-  - Criminal: Alert
-  - Entertainer: Musician
-  - Guild Artisan: Crafter
-  - Hermit: Healer
-  - Noble: Skilled
-  - Outlander: Tough
-  - Sage: Magic Initiate
-  - Sailor: Tavern Brawler
-  - Soldier: Savage Attacker
-  - Urchin: Lucky
-
-#### **Origin Feats System**
-- **Complete 2024 Origin Feat Database**: All 12 background Origin Feats implemented
-- **Feat Categories**: origin, general, fighting_style, spell
-- **Ability Score Increases**: Many feats grant +1 to specific ability scores
-- **Special Benefits**: Unique mechanical effects (advantage, resistance, extra attacks, etc.)
-- **Versatile Human Extra Feat**: Humans can select Versatile feat for an additional Origin Feat choice
-
-#### **Character Creation Flow (2024)**
-1. **Step 0**: Level selection (1-20) with edition choice
-2. **Step 1**: Background selection (grants Origin Feat + ability bonuses)
-3. **Step 2**: Species selection (traits + optional lineage/ancestry choices)
-4. **Step 3**: Class selection (with 2024-specific features like Divine Order)
-5. **Step 4**: Ability scores (background bonuses applied automatically)
-6. **Step 5**: Skills, tools, languages (background proficiencies)
-7. **Step 6**: Spells (if applicable)
-8. **Step 7**: Equipment (background items + class choices)
-9. **Step 8**: Final details (name, alignment, personality)
-
-#### **Human Versatile Feat**
-- **Extra Origin Feat**: Grants one additional Origin Feat choice
-- **UI Implementation**: Dynamic second feat selector appears when Versatile is chosen
-- **Validation**: Requires both feat selections to proceed
-- **Character Application**: Both feats properly applied to character sheet
-
-#### **Ability Score System (2024)**
-- **Background Bonuses**: +1 to two abilities from background choice
-- **Species Bonuses**: Removed (moved to backgrounds for balance)
-- **Feat Bonuses**: Many Origin Feats grant +1 to specific abilities
-- **Point Buy/Standard Array**: Standard character creation methods supported
-
-#### **Key 2024 Rule Differences**
-- **No Species Ability Bonuses**: Racial bonuses moved to backgrounds
-- **Background-Centric Design**: Backgrounds provide core character identity
-- **Feat Integration**: Origin Feats are core to character concept
-- **Simplified Math**: Cleaner ability score calculations
-- **Balanced Power Level**: Equivalent power to 2014 but distributed differently
-
-#### **Implementation Files**
-- **Species Data**: `/src/data/enhancedSpeciesData.json`
-- **Background Data**: `/src/data/backgrounds.json`
-- **Feat Database**: `/src/data/feats.json`
-- **Character Creation**: `/src/components/CharacterCreationWizard/`
-- **Feat Selection**: `/src/components/CharacterCreationWizard/components/OriginFeatSelector.tsx`
-- **Validation Logic**: `/src/components/CharacterCreationWizard/hooks/useStepValidation.ts`
-
-#### **Testing Coverage**
-- **90/90 Tests Passing**: Comprehensive test suite validates all features
-- **Edition Separation**: 2014 and 2024 flows properly isolated
-- **Data Integrity**: All feat/species/background references validated
-- **UI Functionality**: Dynamic feat selection and validation working
-- **Character Creation**: End-to-end flows tested for both editions
-
-### Advanced Name Generator System
-
-The application features an intelligent fantasy name generator with race-specific patterns and class-based flavor:
-
-#### **Core Features**
-- **Race-Specific Names**: Authentic names for all 11 D&D races (Human, Elf, Dwarf, Halfling, etc.)
-- **Cultural Patterns**: Multiple naming conventions per race ("First Last", "First of Place", "First the Epithet")
-- **True Place Names**: Generated locations like "Greenshire", "Ironforge" with race-appropriate suffixes
-- **Class-Based Epithets**: Personality-driven titles ("the Brave" for Paladins, "the Shadow" for Rogues)
-- **50/50 Distribution**: Balanced mix of standard surnames and epithets
-
-#### **Technical Implementation**
-- **Data-Driven**: All names, patterns, and epithets stored in `nameData.json`
-- **Race-Specific Suffixes**: Elves get "-veil", "-glade"; Dwarves get "-hold", "-forge"
-- **Class Mapping**: 13 classes mapped to 6 epithet categories (heroic, mysterious, fierce, magical, nature, general)
-- **UI Integration**: Moved to Step8Traits (after class selection) for class-aware naming
-
-#### **Epithet Categories**
-```json
-"epithets": {
-  "heroic": ["the Brave", "the Mighty", "the Valiant", "the Noble", "the True"],
-  "mysterious": ["the Shadow", "the Silent", "the Hidden", "the Whisper", "the Veiled"],
-  "fierce": ["the Fierce", "the Savage", "the Wild", "the Untamed", "the Relentless"],
-  "magical": ["the Arcane", "the Mystic", "the Enchanted", "the Spellbound"],
-  "nature": ["of the Wild", "of the Forest", "Oakbreaker", "the Ancient", "the Primal"],
-  "general": ["the Swift", "the Strong", "the Keen", "the Bold", "the Clever"]
-}
-```
-
-#### **Class to Epithet Mapping**
-- **Heroic**: Paladin, Fighter, Cleric
-- **Mysterious**: Rogue, Monk, Warlock
-- **Fierce**: Barbarian
-- **Magical**: Wizard, Sorcerer, Bard
-- **Nature**: Ranger, Druid
-- **General**: All others
-
-#### **Files**
-- **Generator Logic**: `/src/utils/nameGenerator.ts`
-- **Data**: `/src/data/nameData.json`
-- **UI**: `/src/components/CharacterCreationWizard/steps/Step8Traits.tsx`
-- **Tests**: `/src/utils/nameGenerator.test.ts`
-
-### Equipment System
-
-**Equipped Item Flow:**
-1. Item exists in equipment database (`loadEquipment()` from `dataService.ts`)
-2. Added to character's `inventory[]` as `EquippedItem` with `equipmentSlug` reference
-3. Optionally marked as equipped via `equippedArmor` or `equippedWeapons[]`
-
-**AC Calculation:**
-- Default: 10 + DEX modifier
-- With armor: Uses armor's base AC + DEX bonus (subject to armor type limits)
-- Implemented in character stat calculator
-
-### Level Advancement
-
-**Leveling Up Triggers:**
-1. Proficiency bonus increase (every 4 levels)
-2. Ability Score Increase or Feat (levels 4, 8, 12, 16, 19)
-3. New spell slots (for spellcasters)
-4. New cantrips (varies by class)
-5. Subclass selection (usually level 3)
-6. Class features (see `getFeaturesByClass()`)
-
-**Important:** HP increases use average rounded up by default, or player can roll hit die.
-
-## Build and Deployment
-
-### Vite Configuration
-
-**Dev Server Settings:**
-- Port: 3000
-- CORS headers for dice box: `Cross-Origin-Embedder-Policy`, `Cross-Origin-Opener-Policy`
-
-**Production Build:**
-- Minifier: Terser
-- `drop_console: true` - All console logs removed in production
-- Manual chunks: React vendor bundle separated
-- Output: `dist/`
-
-### Tailwind CSS v4 Configuration
-
-**Setup:**
-- Uses Tailwind CSS v4.1.17 with CSS-first configuration
-- PostCSS plugin: `@tailwindcss/postcss`
-- CSS import: `@import "tailwindcss";` in `src/index.css`
-- Custom theme values defined using `@theme` directive in CSS
-- No `tailwind.config.js` file needed (removed for v4 compatibility)
-
-### Docker Deployment
-
-```bash
-docker build -t dnd-character-sheet-system .
-docker run -p 8080:80 dnd-character-sheet-system
-```
-
-Multi-stage Dockerfile uses nginx to serve static build. Configuration in `nginx.conf` includes SPA fallback to `index.html`.
-
-## Common Patterns
-
-### Adding a New Modal
-
-1. Create modal component in `/src/components/YourModal.tsx`
-2. Add state to `useModalState` hook or use local `useState`
-3. Import and render in `App.tsx` or parent component
-4. Pass `character` and update callback
-
-### Adding a New SRD Data Type
-
-1. Add JSON to `/src/data/srd/2014/` or reference external SRD database
-2. Import in `dataService.ts`
-3. Create TypeScript interface in `/src/types/dnd.ts`
-4. Write transformer function in `dataService.ts`
-5. Export loading function (e.g., `loadYourData()`)
-
-Sourcebook rows for an existing lane go through that lane's `sourcebooks/build_*.py` (`--apply` writes the JSON). A large list is a chunk under `src/data/content/`, not a new static import.
-
-### Adding a Character Field
-
-1. Update `Character` interface in `/src/types/dnd.ts`
-2. Update `CharacterCreationData` if needed during creation
-3. Modify `calculateCharacterStats()` in `characterService.ts`
-4. Update relevant components in `CharacterSheet/` or wizard steps
-5. Handle migration for existing characters in IndexedDB if needed
-
-## External Data Reference
-
-The project references a local SRD database at:
-```
-/Users/JoelN/Coding/5e-SRD-database/src/2014/*.json
-```
-
-This is a local reference for SRD-shaped rows. Sourcebook catalogs are generated from the cached 5etools mirror in `sourcebooks/.cache/` by `sourcebooks/build_*.py`.
-
-## IndexedDB Schema
-
-**Database:** `DnD Character Sheet System`
-**Database Version:** 3
-**Object Stores:**
-- `characters` - Player characters (key: `id`)
-- `customMonsters` - User-created monsters (key: `id`)
-- `favoriteMonsters` - Favorited monster IDs (key: `monsterId`)
-- `encounters` - Saved encounters (key: `id`)
-
-**Characters Store Indexes:**
-- `name` (character name)
-- `class` (character class)
-- `level` (character level)
-
-**Migration History:**
-- Version 1: Initial schema (characters store)
-- Version 2: Added monster-related stores (customMonsters, favoriteMonsters, encounters)
-- Version 3: Character migration - adds `edition` field to existing characters (defaults to '2014')
-
-**Adding Migrations:**
-If schema changes are needed, increment `DB_VERSION` in `dbService.ts` and handle migration in `onupgradeneeded`. See Version 3 migration (lines 56-87) for reference implementation.
-
-## Utility Functions
-
-### Character Calculators (`/src/utils/`)
-
-- **characterCreationUtils.ts** - `calculateCharacterStats` (live creation path: abilities, HP, skills, AC, initiative)
-- **speciesGrantUtils.ts** - Species mechanics (movement, senses, resistances, proficiencies, natural armor, species choices); data in `speciesTraitGrants.json` / `speciesChoices.json`
-- **spellUtils.ts** - Spell slot management, preparation validation
-- **equipmentUtils.ts** - Equipment filtering, AC calculations
-- **featUtils.ts** - Feat validation, ability score increases
-- **languageUtils.ts** - Language selection from species/background
-- **formatters.ts** - Display formatting (modifiers, HP, etc.)
-
-### Important Helper Functions
-
-- `getModifier(score: number)`: Converts ability score to modifier
-- `PROFICIENCY_BONUSES`: Array of proficiency bonuses by character level (1-20)
-- `SKILL_TO_ABILITY`: Maps skill names to their governing ability
-- `generateUUID()`: Creates unique character IDs
-
-## Testing Guidelines
-
-- Tests use Vitest + React Testing Library
-- Setup in `/src/test/setup.ts` includes mocks for `matchMedia`, `ResizeObserver`, `IntersectionObserver`
-- Test files: `*.test.ts` or `*.test.tsx` co-located with source
-- Use `describe`, `it`, `expect` from Vitest
-- Mock IndexedDB operations in tests (not implemented in actual browser)
-
-## Performance Considerations
-
-- Bundle size limit enforced via `size-limit` package
-- React vendor chunk separated for better caching
-- Dice box loaded lazily when dice are needed
-- Static tables are tree-shaken by Vite. Spell text, magic items, monsters, feat descriptions, and background flavor are dynamic imports and stay out of the two measured bundles
-
-## Known Limitations
-
-- IndexedDB data is browser-specific and cleared with browser data
-- Users must manually export/import for backup
-- No multiplayer or cloud sync
-- Content is the inventory sourcebooks, not the SRD alone. 2014 and 2024 stay separate records. The remaining gaps are listed under Sourcebook catalogs above and in `sourcebooks/gap_report.md`
-- 3D dice requires modern browser with WebGL support
+1. Update `Character` in `src/types/dnd.ts`.
+2. Update `CharacterCreationData` when creation needs the field.
+3. Apply it in `calculateCharacterStats()` in `characterCreationUtils.ts`.
+4. Show it from the sheet layout or the wizard step that owns it.
+5. If old saves need a default, normalize it where characters are loaded (`normalizeCharacter`) rather than assuming every row already has the field.

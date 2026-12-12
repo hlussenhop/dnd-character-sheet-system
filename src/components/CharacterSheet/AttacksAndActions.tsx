@@ -1,35 +1,30 @@
-import React from 'react';
-import { Character, Equipment } from '../../types/dnd';
-import { COMBAT_ACTIONS } from '../../services/dataService';
-import { equipmentForSlug } from '../../utils/customItems';
+import React, { useEffect, useState } from 'react';
+import { ChevronDown, Search } from 'lucide-react';
+import { Character } from '../../types/dnd';
 import { DiceRoll } from '../../services/diceService';
-import { consumeResource, getResourceUses } from '../../utils/resourceUtils';
-import { TacticalSection } from './TacticalSection';
-import { classCastingStats, classLevelOf, getClassEntries } from '../../utils/multiclass';
+import { getFeatBySlug } from '../../services/dataService';
+import { loadSpellText } from '../../services/spellText';
+import { loadFeatDescription } from '../../services/featDescriptions';
+import { consumeResource } from '../../utils/resourceUtils';
+import { classCastingStats } from '../../utils/multiclass';
 import { formatModifier } from '../../utils/formatters';
-import { weaponAttackBonus, weaponDamageNotation, weaponDamageText, weaponDamageType, weaponDisplayName } from '../../utils/weaponAttack';
+import {
+  ACTION_COST_LABELS,
+  ACTION_KIND_LABELS,
+  attacksPerAction,
+  buildCombatOptions,
+  lazyTextSlugs,
+  type ActionCost,
+  type ActionKind,
+  type CombatOption,
+  type CombatRoll,
+} from '../../utils/combatOptions';
 
 type CustomRoll = DiceRoll & {
   description: string;
   damageNotation?: string;
   damageType?: string;
 };
-
-// Tactical Action Interface for restructured combat options
-interface TacticalAction {
-  id: string;
-  name: string;
-  type: 'weapon-attack' | 'spell-attack' | 'unarmed-attack' | 'special-attack' | 'defensive' | 'movement' | 'support' | 'stealth' | 'healing' | 'action-surge' | 'reaction-setup';
-  description: string;
-  actionCost: 'Action' | 'Bonus Action' | 'Free' | 'Reaction';
-  hasButton: boolean;
-  buttonText?: string;
-  category: 'offense' | 'defense' | 'mobility' | 'burst';
-  isLimited?: boolean;
-  usesRemaining?: number;
-  maxUses?: number;
-  specialUI?: 'bubble-display';
-}
 
 interface AttacksAndActionsProps {
   character: Character;
@@ -43,621 +38,507 @@ interface AttacksAndActionsProps {
   layoutMode?: 'paper-sheet' | 'classic-dnd' | 'modern';
 }
 
+const KIND_ORDER: ActionKind[] = ['attack', 'feature', 'spell', 'basic'];
+const COST_ORDER: ActionCost[] = ['action', 'bonus', 'reaction', 'free', 'other'];
+
+interface KindStyle {
+  header: string;
+  bar: string;
+  button: string;
+  rowOpen: string;
+}
+
+interface Palette {
+  text: string;
+  muted: string;
+  stat: string;
+  row: string;
+  input: string;
+  chip: (active: boolean) => string;
+  divider: string;
+  cost: Record<ActionCost, string>;
+  kind: Record<ActionKind, KindStyle>;
+  tag: string;
+  pipOn: string;
+  pipOff: string;
+}
+
+const paperButton = 'px-2.5 py-1 rounded-sm text-[#fcf6e3] text-xs font-semibold disabled:opacity-40 hover:opacity-90';
+
+const PAPER: Palette = {
+  text: 'text-[#1e140a]',
+  muted: 'text-[#3d2817]/80',
+  stat: 'font-bold text-[#8b4513]',
+  row: 'border border-[#1e140a]/25 bg-[#f5ebd2]/60',
+  input: 'bg-[#fcf6e3] border-[#1e140a]/30 text-[#1e140a] placeholder-[#3d2817]/60',
+  chip: active => `px-2.5 py-0.5 rounded-full border text-[11px] font-semibold transition-colors ${
+    active ? 'bg-[#8b4513] border-[#8b4513] text-[#fcf6e3]' : 'bg-transparent border-[#1e140a]/30 text-[#3d2817] hover:border-[#8b4513]'
+  }`,
+  divider: 'border-[#1e140a]/20',
+  cost: {
+    action: 'bg-[#8b4513]/15 text-[#5c2d0c] border-[#8b4513]/40',
+    bonus: 'bg-[#b8860b]/15 text-[#6b4e07] border-[#b8860b]/50',
+    reaction: 'bg-[#2f4f6f]/15 text-[#2f4f6f] border-[#2f4f6f]/40',
+    free: 'bg-[#2e5e3a]/15 text-[#2e5e3a] border-[#2e5e3a]/40',
+    other: 'bg-[#1e140a]/10 text-[#3d2817] border-[#1e140a]/30',
+  },
+  kind: {
+    attack: {
+      header: 'text-[#9b2335] border-[#9b2335]/40',
+      bar: 'border-l-[#9b2335]',
+      button: `${paperButton} bg-[#9b2335]`,
+      rowOpen: 'border-[#9b2335] bg-[#f8e4e6]',
+    },
+    spell: {
+      header: 'text-[#5b2c6f] border-[#5b2c6f]/40',
+      bar: 'border-l-[#5b2c6f]',
+      button: `${paperButton} bg-[#5b2c6f]`,
+      rowOpen: 'border-[#5b2c6f] bg-[#efe4f5]',
+    },
+    feature: {
+      header: 'text-[#8a6a12] border-[#b8860b]/60',
+      bar: 'border-l-[#b8860b]',
+      button: `${paperButton} bg-[#8a6a12]`,
+      rowOpen: 'border-[#b8860b] bg-[#f6eecf]',
+    },
+    basic: {
+      header: 'text-[#2e5e3a] border-[#2e5e3a]/40',
+      bar: 'border-l-[#2e5e3a]',
+      button: `${paperButton} bg-[#2e5e3a]`,
+      rowOpen: 'border-[#2e5e3a] bg-[#e5f0e4]',
+    },
+  },
+  tag: 'border-[#1e140a]/25 text-[#3d2817]',
+  pipOn: 'bg-[#8b4513] border-[#8b4513]',
+  pipOff: 'bg-transparent border-[#1e140a]/40',
+};
+
+const themedButton = 'px-2.5 py-1 rounded-md text-white text-xs font-semibold disabled:opacity-40';
+
+const THEMED: Palette = {
+  text: 'text-theme-primary',
+  muted: 'text-theme-muted',
+  stat: 'font-bold text-accent-yellow-light',
+  row: 'bg-theme-tertiary',
+  input: 'bg-black/20 border-white/20 text-theme-primary placeholder-theme-muted',
+  chip: active => `px-2.5 py-0.5 rounded-full border text-[11px] font-medium transition-colors ${
+    active ? 'bg-accent-yellow border-accent-yellow text-black' : 'bg-black/20 border-white/25 text-theme-primary hover:border-accent-yellow'
+  }`,
+  divider: 'border-white/15',
+  cost: {
+    action: 'bg-red-900/50 text-red-100 border-red-400/50',
+    bonus: 'bg-amber-900/50 text-amber-100 border-amber-400/50',
+    reaction: 'bg-sky-900/50 text-sky-100 border-sky-400/50',
+    free: 'bg-emerald-900/50 text-emerald-100 border-emerald-400/50',
+    other: 'bg-slate-800/70 text-slate-100 border-slate-400/50',
+  },
+  kind: {
+    attack: {
+      header: 'text-red-200 border-red-400/60',
+      bar: 'border-l-red-500',
+      button: `${themedButton} bg-red-600 hover:bg-red-500`,
+      rowOpen: 'border-red-400/80 bg-red-950/40',
+    },
+    spell: {
+      header: 'text-purple-200 border-purple-400/60',
+      bar: 'border-l-purple-400',
+      button: `${themedButton} bg-purple-600 hover:bg-purple-500`,
+      rowOpen: 'border-purple-400/80 bg-purple-950/40',
+    },
+    feature: {
+      header: 'text-amber-200 border-amber-400/60',
+      bar: 'border-l-amber-400',
+      button: `${themedButton} bg-amber-600 hover:bg-amber-500`,
+      rowOpen: 'border-amber-400/80 bg-amber-950/40',
+    },
+    basic: {
+      header: 'text-emerald-200 border-emerald-400/60',
+      bar: 'border-l-emerald-400',
+      button: `${themedButton} bg-emerald-700 hover:bg-emerald-600`,
+      rowOpen: 'border-emerald-400/80 bg-emerald-950/40',
+    },
+  },
+  tag: 'border-white/25 text-theme-primary',
+  pipOn: 'bg-accent-yellow border-accent-yellow',
+  pipOff: 'bg-transparent border-white/40',
+};
+
+const spellLevelHeading = (level: number): string => {
+  if (level === 0) return 'Cantrips';
+  const suffix = level === 1 ? 'st' : level === 2 ? 'nd' : level === 3 ? 'rd' : 'th';
+  return `${level}${suffix} level`;
+};
+
+const UsesPips: React.FC<{ current: number; max: number; palette: Palette }> = ({ current, max, palette }) => {
+  if (max > 10) {
+    return <span className={`text-xs font-semibold ${palette.text}`}>{current}/{max}</span>;
+  }
+  return (
+    <span className="inline-flex items-center gap-0.5" aria-label={`${current} of ${max} uses left`}>
+      {Array.from({ length: max }, (_, index) => (
+        <span key={index} className={`w-2.5 h-2.5 rounded-full border ${index < current ? palette.pipOn : palette.pipOff}`} />
+      ))}
+    </span>
+  );
+};
+
+const OptionRow: React.FC<{
+  option: CombatOption;
+  open: boolean;
+  palette: Palette;
+  onToggle: () => void;
+  onRoll: (option: CombatOption, roll: CombatRoll) => void;
+  onUse: (option: CombatOption) => void;
+}> = ({ option, open, palette, onToggle, onRoll, onUse }) => {
+  const primary = option.rolls[0];
+  const kind = palette.kind[option.kind];
+  return (
+    <div className={`rounded-lg border-l-4 ${kind.bar} ${open ? `border ${kind.rowOpen}` : palette.row}`} data-testid={`combat-option-${option.id}`}>
+      <div className="flex items-start gap-2 px-3 py-2">
+        <button
+          type="button"
+          onClick={onToggle}
+          aria-expanded={open}
+          className="flex-1 min-w-0 text-left"
+        >
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <ChevronDown className={`w-3.5 h-3.5 shrink-0 transition-transform ${palette.muted} ${open ? '' : '-rotate-90'}`} />
+            <span className={`font-semibold text-sm ${palette.text}`}>{option.name}</span>
+            <span className={`text-[10px] uppercase tracking-wide px-1.5 py-0.5 rounded border ${palette.cost[option.cost]}`}>
+              {option.costLabel}
+            </span>
+            <span className={`text-[10px] uppercase tracking-wide ${palette.muted}`}>{option.source}</span>
+            {option.uses && option.uses.max > 0 && (
+              <UsesPips current={option.uses.current} max={option.uses.max} palette={palette} />
+            )}
+          </div>
+          {option.summary && (
+            <p className={`mt-0.5 pl-5 text-xs ${palette.muted} ${open ? '' : 'line-clamp-1'}`}>{option.summary}</p>
+          )}
+        </button>
+        {primary && (
+          <button
+            type="button"
+            onClick={() => onRoll(option, primary)}
+            className={`${kind.button} shrink-0`}
+            aria-label={`${primary.label}: ${option.name}`}
+          >
+            {primary.kind === 'attack' ? `${formatModifier(primary.modifier)} ${primary.label}` : primary.label}
+          </button>
+        )}
+      </div>
+
+      {open && (
+        <div className={`px-3 pb-3 pt-1 ml-5 space-y-2 border-t ${palette.divider}`}>
+          {option.stats.length > 0 && (
+            <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1 text-xs">
+              {option.stats.map(stat => (
+                <div key={stat.label} className="flex gap-1.5 min-w-0">
+                  <dt className={`shrink-0 font-semibold ${palette.text}`}>{stat.label}:</dt>
+                  <dd className={`min-w-0 ${palette.muted}`}>{stat.value}</dd>
+                </div>
+              ))}
+            </dl>
+          )}
+          {option.tags.length > 0 && (
+            <div className="flex flex-wrap gap-1">
+              {option.tags.map(tag => (
+                <span key={tag} className={`text-[10px] px-1.5 py-0.5 rounded border ${palette.tag}`}>{tag}</span>
+              ))}
+            </div>
+          )}
+          {option.description ? (
+            <p className={`text-xs leading-relaxed whitespace-pre-line ${palette.text}`}>{option.description}</p>
+          ) : option.kind === 'spell' ? (
+            <p className={`text-xs italic ${palette.muted}`}>Loading spell text...</p>
+          ) : null}
+          {(option.rolls.length > 0 || option.uses) && (
+            <div className="flex flex-wrap items-center gap-2 pt-1">
+              {option.rolls.map(roll => (
+                <button key={roll.label} type="button" className={kind.button} onClick={() => onRoll(option, roll)}>
+                  {roll.label}{roll.kind === 'attack' ? ` ${formatModifier(roll.modifier)}` : ` ${roll.notation}`}
+                </button>
+              ))}
+              {option.uses && (
+                <button
+                  type="button"
+                  className={kind.button}
+                  disabled={option.uses.current <= 0}
+                  onClick={() => onUse(option)}
+                >
+                  Use ({option.uses.current}/{option.uses.max} {option.uses.label})
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+};
+
 export const AttacksAndActions: React.FC<AttacksAndActionsProps> = ({
   character,
-  setRollResult: _setRollResult,
   onDiceRoll,
   onUpdateCharacter,
   layoutMode = 'modern',
 }) => {
-  const fighterLevel = classLevelOf(character, 'fighter');
+  const palette = layoutMode === 'paper-sheet' ? PAPER : THEMED;
+  const [, setTextVersion] = useState(0);
+  const [costFilter, setCostFilter] = useState<ActionCost | 'all'>('all');
+  const [kindFilter, setKindFilter] = useState<ActionKind | 'all'>('all');
+  const [damageOnly, setDamageOnly] = useState(false);
+  const [healingOnly, setHealingOnly] = useState(false);
+  const [query, setQuery] = useState('');
+  const [openRows, setOpenRows] = useState<Set<string>>(new Set());
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [closedGroups, setClosedGroups] = useState<Set<ActionKind>>(new Set(['spell', 'basic']));
 
-  // Get equipped weapons, including player-made weapons
-  const equippedWeapons = (character.equippedWeapons ?? [])
-    .map(slug => equipmentForSlug(character, slug))
-    .filter((item): item is Equipment => Boolean(item));
+  useEffect(() => {
+    const { spells, feats } = lazyTextSlugs(character);
+    if (spells.length === 0 && feats.length === 0) return;
+    let active = true;
+    const featRecords = feats
+      .map(slug => getFeatBySlug(slug, character.edition))
+      .filter((feat): feat is NonNullable<typeof feat> => Boolean(feat));
+    Promise.all([
+      ...spells.map(spell => loadSpellText(spell).catch(() => undefined)),
+      ...featRecords.map(feat => loadFeatDescription(feat).catch(() => undefined)),
+    ]).then(() => {
+      if (active) setTextVersion(version => version + 1);
+    });
+    return () => { active = false; };
+  }, [character]);
 
-  // Check for Extra Attack feature (Fighter, etc.)
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const _hasExtraAttack = character.level >= 5 && ['fighter', 'paladin', 'ranger'].includes(character.class);
+  // Rebuilt every render so text that finished loading (setTextVersion) shows up.
+  const options = buildCombatOptions(character);
 
-  // Check for Two-Weapon Fighting style
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const _hasTwoWeaponFighting = character.selectedFightingStyle === 'Two-Weapon Fighting';
+  const needle = query.trim().toLowerCase();
+  const matchesSearch = (option: CombatOption) =>
+    !needle
+    || option.name.toLowerCase().includes(needle)
+    || option.summary.toLowerCase().includes(needle)
+    || option.source.toLowerCase().includes(needle)
+    || option.tags.some(tag => tag.toLowerCase().includes(needle));
+  const matchesToggles = (option: CombatOption) =>
+    (!damageOnly || option.dealsDamage) && (!healingOnly || option.heals);
 
-  // Action Surge usage tracking (now uses resource system)
-  const getActionSurgeInfo = () => {
-    return getResourceUses(character, 'action-surge');
+  const searched = options.filter(option => matchesSearch(option) && matchesToggles(option));
+  const visible = searched.filter(option =>
+    (costFilter === 'all' || option.cost === costFilter)
+    && (kindFilter === 'all' || option.kind === kindFilter));
+
+  const costCount = (cost: ActionCost) =>
+    searched.filter(option => option.cost === cost && (kindFilter === 'all' || option.kind === kindFilter)).length;
+  const kindCount = (kind: ActionKind) =>
+    searched.filter(option => option.kind === kind && (costFilter === 'all' || option.cost === costFilter)).length;
+
+  const toggleRow = (id: string) => setOpenRows(previous => {
+    const next = new Set(previous);
+    if (next.has(id)) next.delete(id);
+    else next.add(id);
+    return next;
+  });
+  const toggleGroup = (kind: ActionKind) => setClosedGroups(previous => {
+    const next = new Set(previous);
+    if (next.has(kind)) next.delete(kind);
+    else next.add(kind);
+    return next;
+  });
+  const expandAll = () => {
+    setClosedGroups(new Set());
+    setOpenRows(new Set(visible.map(option => option.id)));
+  };
+  const collapseAll = () => setOpenRows(new Set());
+  const clearFilters = () => {
+    setCostFilter('all');
+    setKindFilter('all');
+    setDamageOnly(false);
+    setHealingOnly(false);
+    setQuery('');
   };
 
-  const canUseActionSurge = () => {
-    const info = getActionSurgeInfo();
-    return info.current > 0;
-  };
-
-  const consumeActionSurge = () => {
-    if (canUseActionSurge()) {
-      const updatedCharacter = consumeResource(character, 'action-surge');
-      onUpdateCharacter(updatedCharacter);
-    }
-  };
-
-  const handleWeaponAttack = (weapon: Equipment, isExtraAttack = false, isOffHand = false) => {
-    const attackBonus = weaponAttackBonus(character, weapon);
-    const attackRoll = `1d20${attackBonus >= 0 ? '+' : ''}${attackBonus}`;
-    const damageRoll = weaponDamageNotation(character, weapon);
-
-    const rollText = `${isExtraAttack ? 'Extra Attack: ' : ''}${isOffHand ? 'Off-hand: ' : ''}${weaponDisplayName(character, weapon)} Attack`;
-
-    // Create the roll object for the dice system
-    const roll: CustomRoll = {
-       id: `attack-${crypto.randomUUID()}`,
-      notation: attackRoll,
-      type: 'attack' as const,
-      description: rollText,
-      damageNotation: damageRoll,
-      damageType: weaponDamageType(character, weapon),
-      label: rollText,
+  const handleRoll = (option: CombatOption, roll: CombatRoll) => {
+    const label = roll.kind === 'attack'
+      ? `${option.name} ${roll.label}`
+      : roll.kind === 'check'
+        ? `${option.name}: ${roll.label} Check`
+        : `${option.name} ${roll.label}`;
+    onDiceRoll({
+      id: `${option.id}-${roll.kind}-${crypto.randomUUID()}`,
+      notation: roll.notation,
+      type: roll.kind === 'attack' ? 'attack' : roll.kind === 'check' ? 'skill' : 'complex',
+      description: label,
+      label,
+      damageNotation: roll.damageNotation,
+      damageType: roll.damageType,
       diceResults: [],
-      modifier: attackBonus,
-      total: attackBonus,
-      timestamp: Date.now()
-    };
-
-    onDiceRoll(roll);
+      modifier: roll.modifier,
+      total: roll.modifier,
+      timestamp: Date.now(),
+    });
   };
 
-  // Multiclass casters attack and set save DCs with each class's own ability.
+  const handleUse = (option: CombatOption) => {
+    if (!option.uses || option.uses.current <= 0) return;
+    onUpdateCharacter(consumeResource(character, option.uses.resourceId));
+  };
+
+  const attacks = attacksPerAction(character);
   const castingStats = classCastingStats(character);
-  const spellProfiles = character.spellcasting
+  const castingSummary = character.spellcasting
     ? castingStats.length > 1
-      ? castingStats.map(item => ({ id: item.classSlug, label: `${item.className} Spell Attack`, attack: item.spellAttackBonus, dc: item.spellSaveDC, className: item.className }))
-      : [{ id: 'spell', label: 'Spell Attack', attack: character.spellcasting.spellAttackBonus, dc: character.spellcasting.spellSaveDC, className: '' }]
+      ? castingStats.map(item => `${item.className} ${formatModifier(item.spellAttackBonus)} / DC ${item.spellSaveDC}`)
+      : [`Spell attack ${formatModifier(character.spellcasting.spellAttackBonus)} · Save DC ${character.spellcasting.spellSaveDC}`]
     : [];
 
-  const handleSpellAttack = (profile: { label: string; attack: number }) => {
-    const attackBonus = profile.attack;
-    const attackRoll = `1d20${attackBonus >= 0 ? '+' : ''}${attackBonus}`;
+  const filtered = costFilter !== 'all' || kindFilter !== 'all' || damageOnly || healingOnly || needle !== '';
 
-    const roll: CustomRoll = {
-      id: `spell-attack-${crypto.randomUUID()}`,
-      notation: attackRoll,
-      type: 'complex' as const,
-      description: profile.label,
-      label: profile.label,
-      diceResults: [],
-      modifier: attackBonus,
-      total: attackBonus,
-      timestamp: Date.now()
-    };
-
-    onDiceRoll(roll);
-  };
-
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const _handleCantripAttack = (cantripSlug: string) => {
-    if (!character.spellcasting) return;
-
-    const attackBonus = character.spellcasting.spellAttackBonus;
-    const attackRoll = `1d20${attackBonus >= 0 ? '+' : ''}${attackBonus}`;
-
-    const roll: CustomRoll = {
-      id: `cantrip-attack-${cantripSlug}-${crypto.randomUUID()}`,
-      notation: attackRoll,
-      type: 'complex' as const,
-      description: `${cantripSlug} Attack`,
-      label: `${cantripSlug} Attack`,
-      diceResults: [],
-      modifier: attackBonus,
-      total: attackBonus,
-      timestamp: Date.now()
-    };
-
-    onDiceRoll(roll);
-  };
-
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const _handleSavingThrow = (ability: keyof Character['abilities']) => {
-    const modifier = character.abilities[ability].modifier;
-    // TODO: Implement proper saving throw proficiency checking based on class features
-    const isProficient = false; // Temporary fix - saving throw proficiency needs proper implementation
-    const saveBonus = modifier + (isProficient ? character.proficiencyBonus : 0);
-    const saveRoll = `1d20${saveBonus >= 0 ? '+' : ''}${saveBonus}`;
-
-    const roll: CustomRoll = {
-      id: `save-${ability}-${crypto.randomUUID()}`,
-      notation: saveRoll,
-      type: 'saving-throw' as const,
-      description: `${ability} Saving Throw`,
-      label: `${ability} Saving Throw`,
-      diceResults: [],
-      modifier: saveBonus,
-      total: saveBonus,
-      timestamp: Date.now()
-    };
-
-    onDiceRoll(roll);
-  };
-
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const _handleInitiative = () => {
-    const initiativeRoll = `1d20${character.initiative >= 0 ? '+' : ''}${character.initiative}`;
-
-    const roll: CustomRoll = {
-      id: `initiative-${crypto.randomUUID()}`,
-      notation: initiativeRoll,
-      type: 'initiative' as const,
-      description: 'Initiative',
-      label: 'Initiative',
-      diceResults: [],
-      modifier: character.initiative,
-      total: character.initiative,
-      timestamp: Date.now()
-    };
-
-    onDiceRoll(roll);
-  };
-
-  const handleSkillCheck = (skillName: string, ability: keyof Character['abilities']) => {
-    const skill = character.skills[skillName as keyof Character['skills']];
-    const skillBonus = skill.value;
-    const skillRoll = `1d20${skillBonus >= 0 ? '+' : ''}${skillBonus}`;
-
-    const roll: CustomRoll = {
-      id: `skill-${skillName}-${crypto.randomUUID()}`,
-      notation: skillRoll,
-      type: 'skill' as const,
-      description: `${skillName} (${ability}) Check`,
-      label: `${skillName} (${ability}) Check`,
-      diceResults: [],
-      modifier: skillBonus,
-      total: skillBonus,
-      timestamp: Date.now()
-    };
-
-    onDiceRoll(roll);
-  };
-
-  const handleUnarmedStrike = () => {
-    const strMod = character.abilities.STR.modifier;
-    const attackBonus = strMod + character.proficiencyBonus;
-    const attackRoll = `1d20${attackBonus >= 0 ? '+' : ''}${attackBonus}`;
-    const damageRoll = `1${strMod >= 0 ? '+' : ''}${strMod}`;
-
-    const roll: CustomRoll = {
-      id: `unarmed-${crypto.randomUUID()}`,
-      notation: attackRoll,
-      type: 'attack' as const,
-      description: 'Unarmed Strike',
-      damageNotation: damageRoll,
-      damageType: 'bludgeoning',
-      label: 'Unarmed Strike',
-      diceResults: [],
-      modifier: attackBonus,
-      total: attackBonus,
-      timestamp: Date.now()
-    };
-
-    onDiceRoll(roll);
-  };
-
-  const handleCombatAction = (actionSlug: string) => {
-    // Special handling for Action Surge
-    if (actionSlug === 'action-surge') {
-      if (canUseActionSurge()) {
-        consumeActionSurge();
-      }
-      return;
-    }
-
-    const allActions = [
-      ...COMBAT_ACTIONS.standardActions,
-      ...COMBAT_ACTIONS.bonusActions,
-      ...COMBAT_ACTIONS.reactions,
-      ...COMBAT_ACTIONS.movement,
-      ...COMBAT_ACTIONS.classFeatureActions
-    ];
-    const action = allActions.find(a => a.slug === actionSlug);
-
-    // Consume resource if this action has limited uses
-    if (action?.usageType === 'limited') {
-      const updatedCharacter = consumeResource(character, actionSlug);
-      onUpdateCharacter(updatedCharacter);
-    }
-    if (!action) return;
-
-    // Handle rollable actions
-    if (action.rollType === 'skill' && action.ability && action.skill) {
-      handleSkillCheck(action.skill, action.ability);
-    } else if (action.rollType === 'healing' && action.notation) {
-      const healingRoll = action.notation;
-      const levelBonus = action.slug === 'second-wind' ? fighterLevel : 0;
-      const totalNotation = levelBonus > 0 ? `${healingRoll}+${levelBonus}` : healingRoll;
-
-      const roll: CustomRoll = {
-        id: `healing-${actionSlug}-${crypto.randomUUID()}`,
-        notation: totalNotation,
-        type: 'complex' as const,
-        description: action.name,
-        label: action.name,
-        diceResults: [],
-        modifier: levelBonus,
-        total: levelBonus,
-        timestamp: Date.now()
-      };
-
-      onDiceRoll(roll);
-    }
-  };
-
-  // Get class-specific combat actions
-  const getClassActions = () => getClassEntries(character).flatMap(entry =>
-    COMBAT_ACTIONS.classFeatureActions.filter(action => {
-      if (action.class !== entry.classSlug) return false;
-      if (action.minLevel && entry.level < action.minLevel) return false;
-      if (action.subclass && entry.subclass?.toLowerCase() !== action.subclass) return false;
-      return true;
-    }),
-  );
-
-  const classActions = getClassActions();
-
-  // Transform disparate action data into tactical groups
-  const organizeTacticalActions = () => {
-    const actions = {
-      offense: [] as TacticalAction[],
-      defense: [] as TacticalAction[],
-      mobility: [] as TacticalAction[],
-      burst: [] as TacticalAction[]
-    };
-
-    // 1. OFFENSE & CONTROL
-    // Add weapon attacks
-    equippedWeapons.forEach(weapon => {
-      actions.offense.push({
-        id: `weapon-${weapon.slug}`,
-        name: weaponDisplayName(character, weapon),
-        type: 'weapon-attack',
-        description: `${formatModifier(weaponAttackBonus(character, weapon))} to hit • ${weaponDamageText(character, weapon)}`,
-        actionCost: 'Action',
-        hasButton: true,
-        buttonText: 'Attack',
-        category: 'offense'
-      });
-    });
-
-    const unarmedBonus = character.abilities.STR.modifier + character.proficiencyBonus;
-    const meleeWeapons = equippedWeapons.filter(weapon => weapon.weapon_range !== 'Ranged');
-    const meleeBonus = meleeWeapons.length > 0
-      ? Math.max(...meleeWeapons.map(weapon => weaponAttackBonus(character, weapon)))
-      : unarmedBonus;
-    const actionCostOf = (economy: string): TacticalAction['actionCost'] => {
-      if (economy === 'bonus_action') return 'Bonus Action';
-      if (economy === 'reaction') return 'Reaction';
-      if (economy === 'free') return 'Free';
-      return 'Action';
-    };
-    const attackBonusFor = (slug: string): number => {
-      if (slug === 'flurry-of-blows') return unarmedBonus;
-      if (slug === 'offhand-attack') return weaponAttackBonus(character, equippedWeapons[1] ?? equippedWeapons[0]);
-      return meleeBonus;
-    };
-
-    // Add unarmed strike
-    actions.offense.push({
-      id: 'unarmed-strike',
-      name: 'Unarmed Strike',
-      type: 'unarmed-attack',
-      description: `${formatModifier(unarmedBonus)} to hit • 1${formatModifier(character.abilities.STR.modifier)} bludgeoning`,
-      actionCost: 'Action',
-      hasButton: true,
-      buttonText: 'Attack',
-      category: 'offense'
-    });
-
-    // Other attack rolls: opportunity attacks, the off-hand attack, and class attacks such as Flurry of Blows.
-    [...COMBAT_ACTIONS.bonusActions, ...COMBAT_ACTIONS.reactions, ...classActions]
-      .filter(action => action.rollType === 'attack')
-      .filter(action => action.slug !== 'offhand-attack' || equippedWeapons.length > 1)
-      .forEach(action => {
-        actions.offense.push({
-          id: action.slug,
-          name: action.name,
-          type: action.slug === 'flurry-of-blows' ? 'unarmed-attack' : 'weapon-attack',
-          description: `${formatModifier(attackBonusFor(action.slug))} to hit • ${action.summary}`,
-          actionCost: actionCostOf(action.actionEconomy),
-          hasButton: true,
-          buttonText: 'Attack',
-          category: 'offense'
-        });
-      });
-
-    // Add grapple and shove
-    const grappleAction = COMBAT_ACTIONS.standardActions.find(a => a.slug === 'grapple');
-    const shoveAction = COMBAT_ACTIONS.standardActions.find(a => a.slug === 'shove');
-
-    if (grappleAction) actions.offense.push({
-      id: grappleAction.slug,
-      name: grappleAction.name,
-      type: 'special-attack',
-      description: `+${character.skills.Athletics.value} Athletics vs target's Athletics/Acrobatics`,
-      actionCost: 'Action',
-      hasButton: true,
-      buttonText: 'Contest',
-      category: 'offense'
-    });
-
-    if (shoveAction) actions.offense.push({
-      id: shoveAction.slug,
-      name: shoveAction.name,
-      type: 'special-attack',
-      description: `+${character.skills.Athletics.value} Athletics vs target's Athletics/Acrobatics`,
-      actionCost: 'Action',
-      hasButton: true,
-      buttonText: 'Contest',
-      category: 'offense'
-    });
-
-    // 2. SURVIVAL & DEFENSE
-    const dodgeAction = COMBAT_ACTIONS.standardActions.find(a => a.slug === 'dodge');
-    const disengageAction = COMBAT_ACTIONS.standardActions.find(a => a.slug === 'disengage');
-
-    if (dodgeAction) actions.defense.push({
-      id: dodgeAction.slug,
-      name: dodgeAction.name,
-      type: 'defensive',
-      description: 'Attack rolls against you have disadvantage',
-      actionCost: 'Action',
-      hasButton: false,
-      category: 'defense'
-    });
-
-    if (disengageAction) actions.defense.push({
-      id: disengageAction.slug,
-      name: disengageAction.name,
-      type: 'defensive',
-      description: 'Movement doesn\'t provoke opportunity attacks',
-      actionCost: 'Action',
-      hasButton: false,
-      category: 'defense'
-    });
-
-    // Add Second Wind for fighters
-    const secondWind = classActions.find(a => a.slug === 'second-wind');
-    if (secondWind) actions.defense.push({
-      id: secondWind.slug,
-      name: secondWind.name,
-      type: 'healing',
-      description: `Regain 1d10 + ${fighterLevel} HP`,
-      actionCost: 'Bonus Action',
-      hasButton: true,
-      buttonText: 'Heal',
-      category: 'defense',
-      isLimited: true,
-      usesRemaining: getResourceUses(character, 'second-wind').current,
-      maxUses: getResourceUses(character, 'second-wind').max
-    });
-
-    // 3. MOBILITY & SUPPORT
-    const dashAction = COMBAT_ACTIONS.standardActions.find(a => a.slug === 'dash');
-    const helpAction = COMBAT_ACTIONS.standardActions.find(a => a.slug === 'help');
-    const hideAction = COMBAT_ACTIONS.standardActions.find(a => a.slug === 'hide');
-
-    if (dashAction) actions.mobility.push({
-      id: dashAction.slug,
-      name: dashAction.name,
-      type: 'movement',
-      description: `Double movement speed (${character.speed * 2}ft total)`,
-      actionCost: 'Action',
-      hasButton: false,
-      category: 'mobility'
-    });
-
-    if (helpAction) actions.mobility.push({
-      id: helpAction.slug,
-      name: helpAction.name,
-      type: 'support',
-      description: 'Grant advantage on ally\'s next check or attack',
-      actionCost: 'Action',
-      hasButton: false,
-      category: 'mobility'
-    });
-
-    if (hideAction) actions.mobility.push({
-      id: hideAction.slug,
-      name: hideAction.name,
-      type: 'stealth',
-      description: `+${character.skills.Stealth.value} Stealth check`,
-      actionCost: 'Action',
-      hasButton: false,
-      category: 'mobility'
-    });
-
-    // Add Bardic Inspiration for bards
-    const bardicInspiration = classActions.find(a => a.slug === 'bardic-inspiration');
-    if (bardicInspiration) actions.mobility.push({
-      id: bardicInspiration.slug,
-      name: bardicInspiration.name,
-      type: 'support',
-      description: 'Give ally d6 inspiration die for checks/attacks/saves',
-      actionCost: 'Bonus Action',
-      hasButton: false,
-      category: 'mobility',
-      isLimited: true,
-      usesRemaining: getResourceUses(character, 'bardic-inspiration').current,
-      maxUses: getResourceUses(character, 'bardic-inspiration').max
-    });
-
-    // 4. BURST / SPECIAL
-    const readyAction = COMBAT_ACTIONS.standardActions.find(a => a.slug === 'ready');
-
-    // Add Action Surge for fighters
-    const actionSurge = classActions.find(a => a.slug === 'action-surge');
-    if (actionSurge) actions.burst.push({
-      id: actionSurge.slug,
-      name: actionSurge.name,
-      type: 'action-surge',
-      description: 'Take one additional action this turn',
-      actionCost: 'Free',
-      hasButton: false,
-      category: 'burst',
-      isLimited: true,
-      usesRemaining: getActionSurgeInfo().current,
-      maxUses: getActionSurgeInfo().max,
-      specialUI: 'bubble-display' // Special handling for bubble UI
-    });
-
-    if (readyAction) actions.burst.push({
-      id: readyAction.slug,
-      name: readyAction.name,
-      type: 'reaction-setup',
-      description: 'Prepare action for specific trigger',
-      actionCost: 'Action',
-      hasButton: false,
-      category: 'burst'
-    });
-
-    return actions;
-  };
-
-  const organizedActions = organizeTacticalActions();
-
-  // Determine color scheme based on layout mode
-  const isPaperSheet = layoutMode === 'paper-sheet';
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const _bgSecondaryClass = isPaperSheet ? 'bg-[#fcf6e3]' : 'bg-theme-secondary';
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const _bgTertiaryClass = isPaperSheet ? 'bg-[#f5ebd2]' : 'bg-theme-tertiary/50';
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const _textPrimaryClass = isPaperSheet ? 'text-[#1e140a]' : 'text-theme-primary';
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const _textMutedClass = isPaperSheet ? 'text-[#3d2817]' : 'text-theme-muted';
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const _textTertiaryClass = isPaperSheet ? 'text-[#3d2817]' : 'text-theme-tertiary';
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const _borderClass = isPaperSheet ? 'border-[#1e140a]/20' : 'border-red-800';
-
-  // Handle tactical action clicks
-  const handleTacticalAction = (actionId: string) => {
-    if (actionId.startsWith('weapon-')) {
-      const weaponSlug = actionId.replace('weapon-', '');
-      const weapon = equippedWeapons.find(w => w.slug === weaponSlug);
-      if (weapon) handleWeaponAttack(weapon);
-    } else if (actionId === 'unarmed-strike' || actionId === 'flurry-of-blows') {
-      handleUnarmedStrike();
-    } else if (actionId === 'offhand-attack') {
-      const offhand = equippedWeapons[1];
-      if (offhand) handleWeaponAttack(offhand, false, true);
-    } else if (actionId === 'opportunity-attack' || actionId === 'frenzy') {
-      const melee = equippedWeapons.find(weapon => weapon.weapon_range !== 'Ranged');
-      if (melee) handleWeaponAttack(melee);
-      else handleUnarmedStrike();
-    } else if (actionId === 'second-wind') {
-      // Handle Second Wind healing
-      const healingRoll = `1d10+${fighterLevel}`;
-      // Create the roll object for the dice system
-      const roll: CustomRoll = {
-        id: `second-wind-${crypto.randomUUID()}`,
-        notation: healingRoll,
-        type: 'complex' as const,
-        description: 'Second Wind Healing',
-        label: 'Second Wind',
-        diceResults: [],
-        modifier: fighterLevel,
-        total: fighterLevel,
-        timestamp: Date.now()
-      };
-      onDiceRoll(roll);
-    } else {
-      // Handle other tactical actions
-      handleCombatAction(actionId);
-    }
-  };
+  const activeFilters = [
+    costFilter !== 'all' ? ACTION_COST_LABELS[costFilter] : '',
+    kindFilter !== 'all' ? ACTION_KIND_LABELS[kindFilter] : '',
+    damageOnly ? 'Deals damage' : '',
+    healingOnly ? 'Healing' : '',
+    needle ? `"${query.trim()}"` : '',
+  ].filter(Boolean);
 
   return (
-    <div className="space-y-6">
-      {/* Main Header */}
-      <div className={`flex items-center justify-between gap-3 pb-2 border-b-2 ${
-        layoutMode === 'paper-sheet'
-          ? 'border-[#1e140a]/30 text-[#1e140a]'
-          : 'border-theme-border text-theme-primary'
-      }`}>
-        <div className="flex items-center gap-2">
-          <h2 className="text-2xl font-bold tracking-tight">Combat Options</h2>
-        </div>
-        <span className={`text-xs uppercase tracking-[0.2em] font-semibold ${
-          layoutMode === 'paper-sheet' ? 'text-[#3d2817]' : 'text-theme-muted'
-        }`}>
-          Attacks & Spellcasting
-        </span>
+    <div className={`space-y-3 ${palette.text}`}>
+      <div className={`flex flex-wrap items-center gap-x-3 gap-y-1 text-xs ${palette.muted}`}>
+        <span><span className={palette.stat}>{options.length}</span> options</span>
+        <span>Attack action: <span className={palette.stat}>{attacks}</span> attack{attacks > 1 ? 's' : ''}</span>
+        {castingSummary.map(line => <span key={line} className={palette.stat}>{line}</span>)}
       </div>
 
-      {/* Spell Attacks Section (if applicable) */}
-      {character.spellcasting && (
-        <TacticalSection
-          title="Spellcasting"
-          theme="purple"
-          actions={spellProfiles.flatMap((profile): TacticalAction[] => [
-            {
-              id: `spell-attack:${profile.id}`,
-              name: profile.label,
-              type: 'spell-attack',
-              description: `${formatModifier(profile.attack)} to hit`,
-              actionCost: 'Action',
-              hasButton: true,
-              buttonText: 'Roll Attack',
-              category: 'offense'
-            },
-            {
-              id: `spell-save-dc:${profile.id}`,
-              name: profile.className ? `${profile.className} Spell Save DC` : 'Spell Save DC',
-              type: 'spell-attack',
-              description: `DC ${profile.dc} for enemy saves`,
-              actionCost: 'Action',
-              hasButton: false,
-              category: 'offense'
-            }
-          ])}
-          onAction={(actionId) => {
-            const profile = spellProfiles.find(item => `spell-attack:${item.id}` === actionId);
-            if (profile) handleSpellAttack(profile);
-          }}
-          layoutMode={layoutMode}
-        />
+      <div className="space-y-2">
+        <button
+          type="button"
+          onClick={() => setFiltersOpen(open => !open)}
+          aria-expanded={filtersOpen}
+          className={`w-full flex items-center gap-2 pb-1 border-b text-xs font-bold uppercase tracking-wider font-cinzel ${palette.text} ${palette.divider}`}
+        >
+          <ChevronDown className={`w-3.5 h-3.5 transition-transform ${filtersOpen ? '' : '-rotate-90'}`} />
+          Filters
+          {activeFilters.length > 0 && (
+            <span className={`font-normal normal-case tracking-normal ${palette.stat}`}>{activeFilters.join(' · ')}</span>
+          )}
+        </button>
+        {filtersOpen && (
+        <div className="space-y-2">
+        <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter by action cost">
+          <button type="button" className={palette.chip(costFilter === 'all')} onClick={() => setCostFilter('all')}>
+            All costs
+          </button>
+          {COST_ORDER.map(cost => (
+            <button
+              key={cost}
+              type="button"
+              className={palette.chip(costFilter === cost)}
+              aria-pressed={costFilter === cost}
+              onClick={() => setCostFilter(previous => (previous === cost ? 'all' : cost))}
+            >
+              {ACTION_COST_LABELS[cost]} ({costCount(cost)})
+            </button>
+          ))}
+        </div>
+        <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter by type">
+          <button type="button" className={palette.chip(kindFilter === 'all')} onClick={() => setKindFilter('all')}>
+            All types
+          </button>
+          {KIND_ORDER.map(kind => (
+            <button
+              key={kind}
+              type="button"
+              className={palette.chip(kindFilter === kind)}
+              aria-pressed={kindFilter === kind}
+              onClick={() => {
+                setKindFilter(previous => (previous === kind ? 'all' : kind));
+                setClosedGroups(groups => {
+                  const next = new Set(groups);
+                  next.delete(kind);
+                  return next;
+                });
+              }}
+            >
+              {ACTION_KIND_LABELS[kind]} ({kindCount(kind)})
+            </button>
+          ))}
+          <button type="button" className={palette.chip(damageOnly)} aria-pressed={damageOnly} onClick={() => setDamageOnly(value => !value)}>
+            Deals damage
+          </button>
+          <button type="button" className={palette.chip(healingOnly)} aria-pressed={healingOnly} onClick={() => setHealingOnly(value => !value)}>
+            Healing
+          </button>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <label className="relative flex-1 min-w-[10rem]">
+            <Search className={`absolute left-2 top-1/2 -translate-y-1/2 w-3.5 h-3.5 ${palette.muted}`} />
+            <input
+              type="search"
+              value={query}
+              onChange={event => setQuery(event.target.value)}
+              placeholder="Search attacks, spells, features"
+              aria-label="Search combat options"
+              className={`w-full pl-7 pr-2 py-1 rounded-md border text-xs ${palette.input}`}
+            />
+          </label>
+          <button type="button" className={palette.chip(false)} onClick={expandAll}>Expand all</button>
+          <button type="button" className={palette.chip(false)} onClick={collapseAll}>Collapse all</button>
+          {filtered && (
+            <button type="button" className={palette.chip(false)} onClick={clearFilters}>Clear filters</button>
+          )}
+        </div>
+        </div>
+        )}
+      </div>
+
+      {visible.length === 0 && (
+        <p className={`text-sm italic ${palette.muted}`}>No options match these filters.</p>
       )}
 
-      {/* Main Tactical Sections */}
-      <TacticalSection
-        title="Offense & Control"
-        theme="red"
-        actions={organizedActions.offense}
-        onAction={handleTacticalAction}
-        layoutMode={layoutMode}
-      />
-
-      <TacticalSection
-        title="Survival & Defense"
-        theme="blue"
-        actions={organizedActions.defense}
-        onAction={handleTacticalAction}
-        layoutMode={layoutMode}
-      />
-
-      <TacticalSection
-        title="Mobility & Support"
-        theme="green"
-        actions={organizedActions.mobility}
-        onAction={handleTacticalAction}
-        layoutMode={layoutMode}
-      />
-
-      <TacticalSection
-        title="Burst / Special"
-        theme="orange"
-        actions={organizedActions.burst}
-        onAction={handleTacticalAction}
-        layoutMode={layoutMode}
-      />
+      {KIND_ORDER.map(kind => {
+        const rows = visible.filter(option => option.kind === kind);
+        if (rows.length === 0) return null;
+        const closed = closedGroups.has(kind);
+        return (
+          <section key={kind} className="space-y-1.5">
+            <button
+              type="button"
+              onClick={() => toggleGroup(kind)}
+              aria-expanded={!closed}
+              aria-label={`${ACTION_KIND_LABELS[kind]} section, ${rows.length}`}
+              className={`w-full flex items-center gap-2 pb-1 border-b text-xs font-bold uppercase tracking-wider font-cinzel ${palette.kind[kind].header}`}
+            >
+              <ChevronDown className={`w-3.5 h-3.5 transition-transform ${closed ? '-rotate-90' : ''}`} />
+              {ACTION_KIND_LABELS[kind]}
+              <span className="font-normal normal-case tracking-normal">({rows.length})</span>
+            </button>
+            {!closed && rows.map((option, index) => {
+              const previous = rows[index - 1];
+              const levelHeading = kind === 'spell'
+                && option.spellLevel !== undefined
+                && (!previous || previous.spellLevel !== option.spellLevel);
+              return (
+                <React.Fragment key={option.id}>
+                  {levelHeading && (
+                    <p className={`pt-1 text-[11px] uppercase tracking-wide font-semibold ${palette.muted}`}>
+                      {spellLevelHeading(option.spellLevel ?? 0)}
+                    </p>
+                  )}
+                  <OptionRow
+                    option={option}
+                    open={openRows.has(option.id)}
+                    palette={palette}
+                    onToggle={() => toggleRow(option.id)}
+                    onRoll={handleRoll}
+                    onUse={handleUse}
+                  />
+                </React.Fragment>
+              );
+            })}
+          </section>
+        );
+      })}
     </div>
   );
 };

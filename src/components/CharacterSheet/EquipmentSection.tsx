@@ -18,6 +18,7 @@ import { canEquipItem } from '../../utils/equipmentValidation';
 import { asList } from '../../utils/normalizeCharacter';
 import { formatModifier } from '../../utils/formatters';
 import {
+  inventoryRowIsMagic,
   isMagicWeapon,
   weaponAttackBonus,
   weaponCustomization,
@@ -223,7 +224,7 @@ export const EquipmentSection: React.FC<EquipmentSectionProps> = ({
         case 'gear':
           return !item.customItem && (equipment?.equipment_category === 'Adventuring Gear' || equipment?.equipment_category === 'Tools');
         case 'magic':
-          return Boolean(item.magicItemSlug || item.customItem?.magical);
+          return inventoryRowIsMagic(item);
         case 'equipped':
           return (
             item.equipped ||
@@ -270,20 +271,20 @@ export const EquipmentSection: React.FC<EquipmentSectionProps> = ({
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between pb-2 border-b border-theme-border">
+      <div className={`flex items-center justify-between pb-2 border-b ${isPaperSheet ? 'border-[#1e140a]/25' : 'border-theme-secondary'}`}>
         <div className="flex items-center gap-2">
           <Box className="w-5 h-5 text-accent-yellow" />
           <h2 className="text-xl font-bold">Inventory</h2>
         </div>
         <div className="flex items-center gap-2 text-[11px] uppercase tracking-[0.16em] font-semibold">
           <span className={textMutedClass}>Loadout</span>
-          <span className="px-2 py-1 rounded-full bg-theme-tertiary/40 text-xs">
+          <span className={`px-2 py-1 rounded-full text-xs ${isPaperSheet ? 'bg-[#f5ebd2]' : 'bg-theme-tertiary'}`}>
             {totalWeight} lb
           </span>
         </div>
       </div>
 
-      <div className={`p-4 ${bgSecondaryClass} rounded-xl shadow-lg border border-theme-border`}>
+      <div className={`p-4 ${bgSecondaryClass} rounded-xl shadow-lg ${isPaperSheet ? 'border border-[#1e140a]/25' : ''}`}>
         <div className="mb-3 flex items-center justify-between gap-3 flex-wrap">
           <h3 className="text-lg font-bold text-orange-500">
             Inventory ({character.inventory?.length || 0} items)
@@ -292,7 +293,7 @@ export const EquipmentSection: React.FC<EquipmentSectionProps> = ({
             <input
               type="text"
               placeholder="Search items..."
-              className={`px-3 py-2 rounded-lg border ${textPrimaryClass} ${bgTertiaryClass} ${hoverBgClass} focus:outline-none focus:ring-2 focus:ring-accent-blue/60 text-sm min-w-0 w-full sm:w-48`}
+              className={`px-3 py-2 rounded-lg ${isPaperSheet ? 'border border-[#1e140a]/25' : ''} ${textPrimaryClass} ${bgTertiaryClass} ${hoverBgClass} focus:outline-none focus:ring-2 focus:ring-accent-blue/60 text-sm min-w-0 w-full sm:w-48`}
               onChange={(e) => setSearchTerm(e.target.value)}
               value={searchTerm}
             />
@@ -335,7 +336,7 @@ export const EquipmentSection: React.FC<EquipmentSectionProps> = ({
               const equipment = equipmentForSlug(character, item.equipmentSlug);
               return equipment?.equipment_category === 'Adventuring Gear' || equipment?.equipment_category === 'Tools';
             }).length || 0 },
-            { key: 'magic' as const, label: 'Magic', count: character.inventory?.filter(item => item.magicItemSlug || item.customItem?.magical).length || 0 },
+            { key: 'magic' as const, label: 'Magic', count: character.inventory?.filter(inventoryRowIsMagic).length || 0 },
             { key: 'custom' as const, label: 'Custom', count: character.inventory?.filter(item => item.customItem).length || 0 }
           ] as const).map(({ key, label, count }) => (
             <button
@@ -356,7 +357,7 @@ export const EquipmentSection: React.FC<EquipmentSectionProps> = ({
               aria-label="Order inventory"
               value={order}
               onChange={event => setOrder(event.target.value as InventoryOrder)}
-              className={`px-3 py-1 rounded-lg border border-theme-border ${bgTertiaryClass} ${textPrimaryClass}`}
+              className={`px-3 py-1 rounded-lg ${isPaperSheet ? 'border border-[#1e140a]/25' : ''} ${bgTertiaryClass} ${textPrimaryClass}`}
             >
               <option value="added">As added</option>
               <option value="name">Name (A–Z)</option>
@@ -438,8 +439,12 @@ export const EquipmentSection: React.FC<EquipmentSectionProps> = ({
               return (
                 <div
                   key={idx}
-                  className={`${bgTertiaryClass} p-3 rounded-lg border shadow-sm flex flex-col gap-2 ${
-                    item.equipped ? 'border-accent-green/60' : 'border-theme-border/60'
+                  className={`${bgTertiaryClass} p-3 rounded-lg flex flex-col gap-2 ${
+                    isPaperSheet
+                      ? 'border border-[#1e140a]/25'
+                      : item.equipped
+                        ? 'border border-accent-green'
+                        : ''
                   }`}
                 >
                   <div className="flex items-start justify-between gap-2">
@@ -481,7 +486,7 @@ export const EquipmentSection: React.FC<EquipmentSectionProps> = ({
                         {custom.rarity ? `Magical · ${custom.rarity}` : 'Magical'}
                       </span>
                     )}
-                    {item.equipped && <span className="text-[11px] bg-accent-green/20 border border-accent-green/40 text-accent-green px-2 py-0.5 rounded">Equipped</span>}
+                    {item.equipped && <span className="text-[11px] bg-accent-green/20 border border-accent-green text-accent-green px-2 py-0.5 rounded">Equipped</span>}
                     {((isWeapon && isMagicWeapon(character, item.equipmentSlug)) || (isArmor && isMagicArmor(character, item.equipmentSlug))) && (
                       <span className="text-[11px] bg-indigo-600/20 border border-indigo-400/50 text-indigo-100 px-2 py-0.5 rounded">Magical</span>
                     )}
@@ -491,7 +496,7 @@ export const EquipmentSection: React.FC<EquipmentSectionProps> = ({
                       </span>
                     )}
                     {needsAttunement && !item.attuned && (
-                      <span className={`text-[11px] px-2 py-0.5 rounded border border-theme-border/60 ${textMutedClass}`}>Needs attunement</span>
+                      <span className={`text-[11px] px-2 py-0.5 rounded ${isPaperSheet ? 'border border-[#1e140a]/25' : 'bg-black/20'} ${textMutedClass}`}>Needs attunement</span>
                     )}
                     {item.attuned && <span className="text-[11px] bg-accent-yellow/30 border border-accent-yellow/50 text-accent-yellow-light px-2 py-0.5 rounded">Attuned</span>}
                     {item.trinket && <span className="text-[11px] bg-purple-600/20 border border-purple-500/40 text-purple-100 px-2 py-0.5 rounded">Trinket</span>}

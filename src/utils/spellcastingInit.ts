@@ -1,8 +1,10 @@
 import { Character, SpellLearningRules } from '../types/dnd';
 import { SPELL_SLOT_TABLES } from '../data/spellSlots';
 import { SPELL_LEARNING_RULES } from '../data/spellLearning';
-import { getCantripsByClass, getLeveledSpellsByClass, AppSpell } from '../services/dataService';
+import { getCantripsByClass, getLeveledSpellsByClass, AppSpell, PROFICIENCY_BONUSES } from '../services/dataService';
 import { calculateSpellSaveDC, calculateSpellAttackBonus } from './spellUtils';
+
+const proficiencyFor = (level: number): number => PROFICIENCY_BONUSES[level - 1] ?? 2;
 
 function getSpellcastingAbility(classSlug: string): 'INT' | 'WIS' | 'CHA' {
   const abilityMap: Record<string, 'INT' | 'WIS' | 'CHA'> = {
@@ -67,8 +69,8 @@ function createPreparedCaster(
     preparedSpells: [],
     spellSlots,
     usedSpellSlots: new Array(spellSlots.length).fill(0),
-    spellSaveDC: calculateSpellSaveDC(abilities, ability),
-    spellAttackBonus: calculateSpellAttackBonus(abilities, ability),
+    spellSaveDC: calculateSpellSaveDC(abilities, ability, proficiencyFor(level)),
+    spellAttackBonus: calculateSpellAttackBonus(abilities, ability, proficiencyFor(level)),
     cantripChoicesByLevel: {},
   };
 }
@@ -94,15 +96,15 @@ function createKnownCaster(
     spellsKnown: availableSpells,
     spellSlots,
     usedSpellSlots: new Array(spellSlots.length).fill(0),
-    spellSaveDC: calculateSpellSaveDC(abilities, ability),
-    spellAttackBonus: calculateSpellAttackBonus(abilities, ability),
+    spellSaveDC: calculateSpellSaveDC(abilities, ability, proficiencyFor(level)),
+    spellAttackBonus: calculateSpellAttackBonus(abilities, ability, proficiencyFor(level)),
     cantripChoicesByLevel: {},
   };
 }
 
 function createSpellbookCaster(
   classSlug: string,
-  _level: number,
+  level: number,
   spellSlots: number[],
   abilities: Record<string, number>,
   edition?: '2014' | '2024',
@@ -119,8 +121,8 @@ function createSpellbookCaster(
     preparedSpells: [],
     spellSlots,
     usedSpellSlots: new Array(spellSlots.length).fill(0),
-    spellSaveDC: calculateSpellSaveDC(abilities, ability),
-    spellAttackBonus: calculateSpellAttackBonus(abilities, ability),
+    spellSaveDC: calculateSpellSaveDC(abilities, ability, proficiencyFor(level)),
+    spellAttackBonus: calculateSpellAttackBonus(abilities, ability, proficiencyFor(level)),
     cantripChoicesByLevel: {},
   };
 }

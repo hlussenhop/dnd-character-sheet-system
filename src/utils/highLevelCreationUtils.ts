@@ -202,8 +202,8 @@ export function calculateHPForLevel(
 
   const breakdown: Array<{ level: number; roll: number; conBonus: number; total: number }> = [];
 
-  // Level 1: Always max hit die + CON
-  const level1HP = dieSize + conModifier;
+  // Level 1: max hit die + CON. Each level's gain is at least 1 (Player's Handbook).
+  const level1HP = Math.max(1, dieSize + conModifier);
   breakdown.push({
     level: 1,
     roll: dieSize,
@@ -213,11 +213,11 @@ export function calculateHPForLevel(
 
   let totalHP = level1HP;
 
-  // Levels 2+: Use rolls if provided, otherwise use average
+  // Levels 2+: Use rolls if provided, otherwise use average. Minimum 1 per level.
   for (let level = 2; level <= targetLevel; level++) {
     const rollIndex = level - 2; // hpRolls array is 0-indexed for levels 2+
     const roll = hpRolls?.[rollIndex] ?? averageRoll;
-    const levelHP = roll + conModifier;
+    const levelHP = Math.max(1, roll + conModifier);
 
     breakdown.push({
       level,

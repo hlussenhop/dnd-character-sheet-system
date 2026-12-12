@@ -86,8 +86,8 @@ export const Conditions: React.FC<ConditionsProps> = ({
   };
 
   return (
-    <div className="bg-red-900 rounded-xl shadow-lg border-l-4 border-yellow-500 p-3">
-      <h3 className="text-sm font-bold text-accent-yellow-light mb-2 flex items-center gap-2 uppercase tracking-wider font-cinzel">
+    <div>
+      <h3 className="text-sm font-bold text-theme-muted mb-2 flex items-center gap-2 uppercase tracking-wider font-cinzel">
         <AlertTriangle className="w-4 h-4" />
         Conditions
       </h3>
@@ -137,7 +137,7 @@ export const Conditions: React.FC<ConditionsProps> = ({
 
         {/* Common Conditions */}
         <div>
-          <h4 className="text-sm font-semibold text-red-300 mb-2">Common Conditions:</h4>
+          <h4 className="text-xs font-cinzel font-bold text-theme-muted uppercase tracking-wider mb-2">Common Conditions</h4>
           <div className="flex flex-wrap gap-2">
             {commonConditions
               .filter(condition => !activeConditions.includes(condition))
@@ -147,7 +147,7 @@ export const Conditions: React.FC<ConditionsProps> = ({
                   <button
                     key={index}
                     onClick={() => addCondition(condition)}
-                    className="flex items-center gap-1 px-2 py-1 bg-theme-secondary/50 hover:bg-accent-red-darker/70 rounded text-xs text-theme-tertiary hover:text-theme-primary transition-colors text-left"
+                    className="flex items-center gap-1 px-2 py-1 bg-theme-tertiary/50 hover:bg-accent-red-darker/70 rounded text-xs text-theme-tertiary hover:text-theme-primary transition-colors text-left"
                     title={`Add ${condition}`}
                   >
                     {IconComponent && <IconComponent className="w-3 h-3 flex-shrink-0" />}

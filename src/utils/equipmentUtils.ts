@@ -3,6 +3,7 @@ import { BASE_ARMOR_CLASS, MAX_DEX_BONUS_MEDIUM_ARMOR } from '../constants/comba
 import { calculateNaturalArmorClass } from './speciesGrantUtils';
 import { magicAcBonus } from './magicItemInventory';
 import { equippedShieldBonus, equipmentForSlug } from './customItems';
+import { classLevelOf } from './multiclass';
 
 export interface EquipmentBonuses {
   armorClass: number;
@@ -142,8 +143,8 @@ export const recalculateAC = (character: Character): number => {
  *
  * @example
  * ```typescript
- * // Example 1: Unarmored Monk with DEX 18 (+4)
- * // AC = 10 + 4 = 14
+ * // Example 1: Unarmored Monk with DEX 18 (+4) and WIS 16 (+3)
+ * // AC = 10 + 4 + 3 = 17
  *
  * // Example 2: Rogue in Leather Armor (AC 11) with DEX 18 (+4)
  * // AC = 11 + 4 = 15
@@ -155,21 +156,47 @@ export const recalculateAC = (character: Character): number => {
  * // AC = 18 + 2 = 20  (Heavy armor = no DEX, shield = +2)
  * ```
  */
+/**
+ * Barbarian and monk Unarmored Defense, when no armor is worn.
+ * A monk's bonus also turns off while a shield is equipped. With both classes, the higher formula is used.
+ */
+export function classUnarmoredDefense(character: Character): number | undefined {
+  const dex = character.abilities?.DEX?.modifier ?? 0;
+  const options: number[] = [];
+  if (classLevelOf(character, 'barbarian') >= 1) {
+    options.push(BASE_ARMOR_CLASS + dex + (character.abilities?.CON?.modifier ?? 0));
+  }
+  if (classLevelOf(character, 'monk') >= 1 && equippedShieldBonus(character) === 0) {
+    options.push(BASE_ARMOR_CLASS + dex + (character.abilities?.WIS?.modifier ?? 0));
+  }
+  if (options.length === 0) return undefined;
+  return Math.max(...options);
+}
+
 const calculateACBonus = (character: Character): number => {
   let armorClass = BASE_ARMOR_CLASS + character.abilities.DEX.modifier; // Default unarmored
+  let wearingArmor = false;
 
   if (character.equippedArmor) {
     const armor = equipmentForSlug(character, character.equippedArmor);
     if (armor?.armor_class) {
       if (armor.armor_category === 'Light') {
+        wearingArmor = true;
         armorClass = armor.armor_class.base + character.abilities.DEX.modifier;
       } else if (armor.armor_category === 'Medium') {
+        wearingArmor = true;
         const dexBonus = Math.min(character.abilities.DEX.modifier, armor.armor_class.max_bonus || MAX_DEX_BONUS_MEDIUM_ARMOR);
         armorClass = armor.armor_class.base + dexBonus;
       } else if (armor.armor_category === 'Heavy') {
+        wearingArmor = true;
         armorClass = armor.armor_class.base;
       }
     }
+  }
+
+  if (!wearingArmor) {
+    const defense = classUnarmoredDefense(character);
+    if (defense !== undefined) armorClass = defense;
   }
 
   // Natural armor (species trait): used when armor would give less, or when armor cannot be worn

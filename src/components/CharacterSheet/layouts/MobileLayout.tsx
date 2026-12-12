@@ -225,6 +225,7 @@ export const MobileLayout: React.FC<CharacterSheetProps> = ({
           <ExperiencePoints
             character={character}
             onUpdateCharacter={onUpdateCharacter}
+            onLevelUp={onLevelUp}
           />
         )
       },

@@ -66,7 +66,7 @@ export const ActiveEquipmentPanel: React.FC<ActiveEquipmentPanelProps> = ({
     <div className="space-y-4">
       {/* Equipped Armor Section */}
       <div>
-        <div className="flex items-center gap-2 text-emerald-300 mb-2">
+        <div className="flex items-center gap-2 text-theme-muted mb-2">
           <Shield className="w-4 h-4" />
           <span className="text-sm font-semibold">Armor</span>
         </div>
@@ -102,7 +102,7 @@ export const ActiveEquipmentPanel: React.FC<ActiveEquipmentPanelProps> = ({
 
       {/* Equipped Weapons Section */}
       <div>
-        <div className="flex items-center gap-2 text-emerald-300 mb-2">
+        <div className="flex items-center gap-2 text-theme-muted mb-2">
           <Sword className="w-4 h-4" />
           <span className="text-sm font-semibold">Weapons</span>
         </div>
@@ -153,7 +153,7 @@ export const ActiveEquipmentPanel: React.FC<ActiveEquipmentPanelProps> = ({
       {/* Equipped Shield Section */}
       {equippedShield && (
         <div>
-          <div className="flex items-center gap-2 text-emerald-300 mb-2">
+          <div className="flex items-center gap-2 text-theme-muted mb-2">
             <Shield className="w-4 h-4" />
             <span className="text-sm font-semibold">Shield</span>
           </div>
@@ -188,7 +188,7 @@ export const ActiveEquipmentPanel: React.FC<ActiveEquipmentPanelProps> = ({
 
       {/* Active Items Section */}
       <div>
-        <div className="flex items-center gap-2 text-emerald-300 mb-2">
+        <div className="flex items-center gap-2 text-theme-muted mb-2">
           <Package className="w-4 h-4" />
           <span className="text-sm font-semibold">Active Items</span>
         </div>

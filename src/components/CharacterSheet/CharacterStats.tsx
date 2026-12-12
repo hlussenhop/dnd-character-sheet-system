@@ -3,6 +3,7 @@ import { Shield, Zap, Dice6, BookOpen, UserIcon, Footprints } from 'lucide-react
 import { Character } from '../../types/dnd';
 import { createInitiativeRoll, createAdvantageRoll, createDisadvantageRoll, DiceRoll } from '../../services/diceService';
 import { formatModifier } from '../../utils/formatters';
+import { passiveScore } from '../../utils/sheetStats';
 import type { LayoutMode } from './AbilityScores';
 
 interface CharacterStatsProps {
@@ -28,7 +29,7 @@ export const CharacterStats: React.FC<CharacterStatsProps> = ({
 }) => {
   const [initiativeRollType, setInitiativeRollType] = useState<RollType>('normal');
   const [tempHpInput, setTempHpInput] = useState('');
-  const passivePerception = (character.skills.Perception.value + 10);
+  const passivePerception = passiveScore(character, 'Perception');
 
   const handleInitiativeRoll = (type: RollType = initiativeRollType) => {
     let roll;
@@ -119,12 +120,12 @@ export const CharacterStats: React.FC<CharacterStatsProps> = ({
   if (layoutMode === 'classic') {
     return (
       <div className="grid grid-cols-3 gap-3">
-        <div className="flex flex-col items-center bg-theme-tertiary/50 p-3 rounded border border-theme-primary">
+        <div className="flex flex-col items-center bg-theme-tertiary p-3 rounded-lg">
           <Shield className="w-5 h-5 text-red-500 mb-1" />
           <span className="text-xs font-semibold text-theme-muted uppercase">AC</span>
           <div className="text-3xl font-extrabold text-theme-primary">{character.armorClass}</div>
         </div>
-        <div className="flex flex-col items-center bg-theme-tertiary/50 p-3 rounded border border-theme-primary">
+        <div className="flex flex-col items-center bg-theme-tertiary p-3 rounded-lg">
           <Zap className="w-5 h-5 text-red-500 mb-1" />
           <span className="text-xs font-semibold text-theme-muted uppercase">HP</span>
           <div className="text-center">
@@ -192,7 +193,7 @@ export const CharacterStats: React.FC<CharacterStatsProps> = ({
                   onChange={(e) => setTempHpInput(e.target.value)}
                   onKeyPress={(e) => e.key === 'Enter' && handleAddTempHp()}
                   placeholder="+"
-                  className="w-8 h-5 text-xs bg-theme-tertiary text-theme-primary rounded border border-theme-primary focus:border-blue-500 focus:outline-none text-center"
+                  className="w-8 h-5 text-xs bg-theme-tertiary text-theme-primary rounded border border-transparent focus:border-blue-500 focus:outline-none text-center"
                   min="1"
                 />
                 <button
@@ -213,7 +214,7 @@ export const CharacterStats: React.FC<CharacterStatsProps> = ({
               e.preventDefault();
               setInitiativeRollType(prev => prev === 'normal' ? 'advantage' : prev === 'advantage' ? 'disadvantage' : 'normal');
             }}
-            className="flex flex-col items-center bg-theme-tertiary/50 p-3 rounded border border-theme-primary hover:bg-accent-red-dark/50 transition-colors cursor-pointer w-full h-full"
+            className="flex flex-col items-center bg-theme-tertiary p-3 rounded-lg hover:bg-accent-red-dark/50 transition-colors cursor-pointer w-full h-full"
             title={`Roll Initiative (${initiativeRollType}) - Right-click to cycle`}
           >
             <div className="flex items-center gap-1 mb-1">
@@ -228,17 +229,17 @@ export const CharacterStats: React.FC<CharacterStatsProps> = ({
             <div className="text-2xl font-extrabold text-accent-yellow-light">{formatModifier(character.initiative)}</div>
           </button>
         </div>
-        <div className="flex flex-col items-center bg-theme-tertiary/50 p-3 rounded border border-theme-primary">
+        <div className="flex flex-col items-center bg-theme-tertiary p-3 rounded-lg">
           <Footprints className="w-5 h-5 text-red-500 mb-1" />
           <span className="text-xs font-semibold text-theme-muted uppercase">Speed</span>
           <div className="text-xl font-extrabold text-accent-blue-light">{getSpeed()} ft</div>
         </div>
-        <div className="flex flex-col items-center bg-theme-tertiary/50 p-3 rounded border border-theme-primary">
+        <div className="flex flex-col items-center bg-theme-tertiary p-3 rounded-lg">
           <BookOpen className="w-5 h-5 text-red-500 mb-1" />
           <span className="text-xs font-semibold text-theme-muted uppercase">Prof</span>
           <div className="text-xl font-extrabold text-accent-yellow-light">+{character.proficiencyBonus}</div>
         </div>
-        <div className="flex flex-col items-center bg-theme-tertiary/50 p-3 rounded border border-theme-primary">
+        <div className="flex flex-col items-center bg-theme-tertiary p-3 rounded-lg">
           <UserIcon className="w-5 h-5 text-red-500 mb-1" />
           <span className="text-xs font-semibold text-theme-muted uppercase">Pass Perc</span>
           <div className="text-xl font-extrabold text-theme-primary">{passivePerception}</div>
@@ -281,7 +282,7 @@ export const CharacterStats: React.FC<CharacterStatsProps> = ({
                 onChange={(e) => setTempHpInput(e.target.value)}
                 onKeyPress={(e) => e.key === 'Enter' && handleAddTempHp()}
                 placeholder="+"
-                className="w-8 h-5 text-xs bg-theme-tertiary text-theme-primary rounded border border-theme-primary focus:border-blue-500 focus:outline-none text-center"
+                className="w-8 h-5 text-xs bg-theme-tertiary text-theme-primary rounded border border-transparent focus:border-blue-500 focus:outline-none text-center"
                 min="1"
               />
               <button

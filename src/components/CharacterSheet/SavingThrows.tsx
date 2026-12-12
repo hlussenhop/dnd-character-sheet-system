@@ -5,7 +5,7 @@ import { formatModifier } from '../../utils/formatters';
 import { sumMagicBonus } from '../../utils/magicItemInventory';
 import { soulOfArtificeSaveBonus } from '../../utils/artificer';
 import { useMagicItemIndex } from '../../hooks/useMagicItemIndex';
-import { findClassData, primaryClassSlug } from '../../utils/multiclass';
+import { isSaveProficient, savingThrowModifier } from '../../utils/sheetStats';
 import type { LayoutMode } from './AbilityScores';
 
 interface SavingThrowsProps {
@@ -40,25 +40,23 @@ export const SavingThrows: React.FC<SavingThrowsProps> = ({
   });
 
   // Saving throw proficiencies come from the starting class only, even when multiclassed.
-  const classData = findClassData(primaryClassSlug(character), character.edition);
-  const savingThrowProficiencies = [...(classData?.save_throws || []), ...(character.savingThrowProficiencies || [])];
-
   const hasGnomishCunning = character.featuresAndTraits?.speciesTraits?.includes('Gnomish Cunning');
   const magicIndex = useMagicItemIndex();
   const magicSaves = sumMagicBonus(character, magicIndex, 'bonusSavingThrow');
   const artificeSaves = soulOfArtificeSaveBonus(character);
 
-  const saveModifierFor = (abilityName: AbilityName, proficient: boolean) =>
-    character.abilities[abilityName].modifier + (proficient ? character.proficiencyBonus : 0) + magicSaves + artificeSaves;
+  const proficientIn = (abilityName: AbilityName) => isSaveProficient(character, abilityName);
+  const saveModifierFor = (abilityName: AbilityName) =>
+    savingThrowModifier(character, abilityName, magicSaves + artificeSaves);
 
   const abilities: AbilityName[] = ['STR', 'DEX', 'CON', 'INT', 'WIS', 'CHA'];
 
   const handleRoll = (abilityName: AbilityName, type: RollType = rollTypes[abilityName]) => {
     const ability = character.abilities[abilityName];
-    const isProficient = savingThrowProficiencies.includes(abilityName);
+    const isProficient = proficientIn(abilityName);
 
     let roll;
-    const saveModifier = saveModifierFor(abilityName, isProficient);
+    const saveModifier = saveModifierFor(abilityName);
 
     switch (type) {
       case 'advantage':
@@ -106,8 +104,8 @@ export const SavingThrows: React.FC<SavingThrowsProps> = ({
     return (
       <div className="grid grid-cols-2 gap-2">
         {abilities.map((abilityName) => {
-          const isProficient = savingThrowProficiencies.includes(abilityName);
-          const saveModifier = saveModifierFor(abilityName, isProficient);
+          const isProficient = proficientIn(abilityName);
+          const saveModifier = saveModifierFor(abilityName);
           const isMenuOpen = activeMenuAbility === abilityName;
           const hasAdvantage = hasGnomishCunning && ['INT', 'WIS', 'CHA'].includes(abilityName);
           const badge = hasAdvantage ? (
@@ -203,8 +201,8 @@ export const SavingThrows: React.FC<SavingThrowsProps> = ({
         {/* Saving Throws List */}
         <div className="space-y-1">
           {abilities.map((abilityName) => {
-            const isProficient = savingThrowProficiencies.includes(abilityName);
-            const saveModifier = saveModifierFor(abilityName, isProficient);
+            const isProficient = proficientIn(abilityName);
+            const saveModifier = saveModifierFor(abilityName);
             const isMenuOpen = activeMenuAbility === abilityName;
 
             return (
@@ -282,8 +280,8 @@ export const SavingThrows: React.FC<SavingThrowsProps> = ({
       {/* Saving Throws Grid */}
       <div className="grid grid-cols-2 gap-2">
         {abilities.map((abilityName) => {
-          const isProficient = savingThrowProficiencies.includes(abilityName);
-          const saveModifier = saveModifierFor(abilityName, isProficient);
+          const isProficient = proficientIn(abilityName);
+          const saveModifier = saveModifierFor(abilityName);
           const isMenuOpen = activeMenuAbility === abilityName;
           const hasAdvantage = hasGnomishCunning && ['INT', 'WIS', 'CHA'].includes(abilityName);
           const badge = hasAdvantage ? (

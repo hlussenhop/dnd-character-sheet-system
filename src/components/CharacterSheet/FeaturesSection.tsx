@@ -125,7 +125,7 @@ export const FeaturesSection: React.FC<FeaturesSectionProps> = ({
                <h3 className="text-lg font-bold text-accent-blue-light mb-2">Background Features</h3>
                <div className="space-y-2">
                  {character.featuresAndTraits.backgroundFeatures.map((feature, index) => (
-                   <div key={`bg-${index}`} className="border border-theme-primary rounded p-3">
+                   <div key={`bg-${index}`} className="bg-theme-tertiary rounded-lg p-3">
                      <button
                        onClick={() => onFeatureClick(feature.name)}
                        className="font-medium text-theme-primary hover:text-accent-yellow-light transition-colors cursor-pointer text-left w-full"

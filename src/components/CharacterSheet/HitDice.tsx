@@ -74,7 +74,7 @@ export const HitDice: React.FC<HitDiceProps> = ({
   const disabledTextClass = isPaperSheet ? 'text-[#3d2817]/50' : 'text-theme-muted';
 
   return (
-    <div className={`${bgClass} border ${borderClass} rounded-sm p-3`}>
+    <div className={`${bgClass} ${isPaperSheet ? `border ${borderClass}` : ''} ${isPaperSheet ? 'rounded-sm' : 'rounded-lg'} p-3`}>
       <div className="flex items-center justify-between mb-2">
         <h3 className={`text-xs font-cinzel font-bold ${textSecondaryClass} uppercase tracking-wider flex items-center gap-1`}>
           <Dice6 className="w-3 h-3" />

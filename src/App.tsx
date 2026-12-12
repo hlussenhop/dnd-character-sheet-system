@@ -31,17 +31,15 @@ import SettingsModal from './components/SettingsModal';
 import { CharacterEditModal } from './components/CharacterEditModal';
 import { RestingScreen } from './components/RestingScreen';
 import { generateUUID, DiceRoll } from './services/diceService';
-import { getFeatureDescription } from './utils/featureDescriptions';
-import { describeCharacterSubclassFeature } from './utils/subclassCatalog';
-import { findOptionalFeatureByName } from './utils/optionalFeatures';
-import { loadEquipment, loadFeatures, getSubclassesByClass, PROFICIENCY_BONUSES, getModifier, slotsForClass, AppSubclass } from './services/dataService';
+import { describeFeature } from './utils/featureText';
+import { loadEquipment, getSubclassesByClass, PROFICIENCY_BONUSES, getModifier, slotsForClass, AppSubclass } from './services/dataService';
 import { getMagicItemIndexSync } from './services/magicItems';
 import { spellScrollIndex } from './utils/spellScrolls';
-import { addMagicItem, magicAcBonus, withMagicAcChange } from './utils/magicItemInventory';
+import { addMagicItem, withMagicAcChange } from './utils/magicItemInventory';
 import { mergePackLines } from './utils/equipmentMatching';
 import { getAllCharacters, addCharacter, deleteCharacter, updateCharacter } from './services/dbService';
 import { resetResources } from './utils/resourceUtils';
-import { addCustomItem, equippedShieldBonus, equipmentForSlug } from './utils/customItems';
+import { addCustomItem, equipmentForSlug } from './utils/customItems';
 import { APP_VERSION } from './version';
 // REFACTORED: Language utilities moved to languageUtils.ts for the wizard
 // Still used here in main App for character sheet display - can be removed once main app is refactored
@@ -55,7 +53,8 @@ import { normalizeCharacter, asList, asNumberList } from './utils/normalizeChara
 import { findClassData, formatClassSummary, pactMagicSlots, primaryClassSlug, removeMulticlassLevel, restoreHitDice, slotsRecoverOnShortRest, spendHitDice } from './utils/multiclass';
 import { normalizeSpellSlots } from './utils/spellSlotUtils';
 import { refreshDerivedStats } from './utils/derivedStats';
-import { classFeatureDescription, undoLevelUpRecord } from './utils/levelUpUtils';
+import { recalculateAC } from './utils/equipmentUtils';
+import { undoLevelUpRecord } from './utils/levelUpUtils';
 import { ensureArtificerResources, regainArtificerOnShortRest } from './utils/artificer';
 import type { LevelUpRecord } from './data/classProgression';
 
@@ -236,43 +235,8 @@ const App: React.FC = () => {
   // Handle feature click
   const handleFeatureClick = useCallback((feature: string | Feature) => {
     const featureName = typeof feature === 'string' ? feature : feature.name;
-
-    const subclassText = selectedCharacter
-      ? describeCharacterSubclassFeature(selectedCharacter, featureName)
-      : undefined;
-    if (subclassText) {
-      setFeatureModal({ name: featureName, description: subclassText, source: 'Subclass' });
-      return;
-    }
-
-    // Try to find the feature in SRD data first
-    const allFeatures = loadFeatures();
-    const srdFeature = allFeatures.find(f => f.name === featureName);
-
-    if (srdFeature && srdFeature.desc && srdFeature.desc.length > 0) {
-      setFeatureModal({
-        name: featureName,
-        description: srdFeature.desc.join('\n\n'),
-        source: 'SRD'
-      });
-    } else {
-      // Fallback to manual descriptions
-      const featureDesc = getFeatureDescription(featureName, selectedCharacter?.edition);
-      const optional = findOptionalFeatureByName(featureName, selectedCharacter?.edition);
-      if (featureDesc) {
-        setFeatureModal({ name: featureName, ...featureDesc });
-      } else if (optional?.description) {
-        setFeatureModal({ name: featureName, description: optional.description, source: optional.source });
-      } else if (selectedCharacter && classFeatureDescription(selectedCharacter.classSlug ?? '', selectedCharacter.edition, featureName)) {
-        setFeatureModal({
-          name: featureName,
-          description: classFeatureDescription(selectedCharacter.classSlug ?? '', selectedCharacter.edition, featureName) ?? '',
-          source: 'Class',
-        });
-      } else {
-        setFeatureModal({ name: featureName, description: 'No description available for this feature.' });
-      }
-    }
+    const found = describeFeature(selectedCharacter ?? undefined, featureName);
+    setFeatureModal({ name: featureName, ...(found ?? { description: 'No description available for this feature.' }) });
   }, [selectedCharacter]);
 
 
@@ -320,7 +284,8 @@ const App: React.FC = () => {
       )
     ).map(item => item.equipmentSlug) || [];
 
-    return { ...character, equippedArmor, equippedWeapons };
+    const synced = { ...character, equippedArmor, equippedWeapons };
+    return { ...synced, armorClass: recalculateAC(synced) };
   }, []);
 
   const loadCharacters = useCallback(async () => {
@@ -807,31 +772,6 @@ const App: React.FC = () => {
     setIsNewCharacterModalOpen(true);
   }, []);
 
-  // Equipment management handlers
-  const recalculateAC = useCallback((character: Character): number => {
-    let armorClass = 10 + character.abilities.DEX.modifier; // Default unarmored
-
-    if (character.equippedArmor) {
-      const armor = equipmentForSlug(character, character.equippedArmor);
-      if (armor?.armor_class) {
-        if (armor.armor_category === 'Light') {
-          armorClass = armor.armor_class.base + character.abilities.DEX.modifier;
-        } else if (armor.armor_category === 'Medium') {
-          const dexBonus = Math.min(character.abilities.DEX.modifier, armor.armor_class.max_bonus || 2);
-          armorClass = armor.armor_class.base + dexBonus;
-        } else if (armor.armor_category === 'Heavy') {
-          armorClass = armor.armor_class.base;
-        }
-      }
-    }
-
-    armorClass += equippedShieldBonus(character);
-
-    armorClass += magicAcBonus(character);
-
-    return armorClass;
-  }, []);
-
   const handleEquipArmor = useCallback(async (characterId: string, armorSlug: string) => {
     const character = characters.find(c => c.id === characterId);
     if (!character) return;
@@ -868,7 +808,7 @@ const App: React.FC = () => {
     } catch {
       // Error equipping armor
     }
-  }, [characters, recalculateAC]);
+  }, [characters]);
 
   const handleEquipWeapon = useCallback(async (characterId: string, weaponSlug: string) => {
     const character = characters.find(c => c.id === characterId);
@@ -899,7 +839,7 @@ const App: React.FC = () => {
         // Error equipping weapon
       }
     }
-  }, [characters, recalculateAC]);
+  }, [characters]);
 
   const handleUnequipItem = useCallback(async (characterId: string, itemSlug: string) => {
     const character = characters.find(c => c.id === characterId);
@@ -932,7 +872,7 @@ const App: React.FC = () => {
     } catch {
       // Error unequipping item
     }
-  }, [characters, recalculateAC]);
+  }, [characters]);
 
   const handleAddItem = useCallback(async (characterId: string, equipmentSlug: string, quantity: number = 1, customItem?: CustomItem) => {
     if (customItem) {
@@ -1051,7 +991,7 @@ const App: React.FC = () => {
     } catch {
       // Error removing item
     }
-  }, [characters, recalculateAC]);
+  }, [characters]);
 
   const handleCantripSelected = useCallback(async (cantripSlug: string) => {
     const { characterId } = cantripModalState;

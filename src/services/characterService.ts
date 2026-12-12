@@ -17,8 +17,8 @@ import {
 } from '../services/dataService';
 import { initializeCharacterResources } from '../utils/resourceUtils';
 import { apply2024ResourceScales } from '../utils/levelUpUtils';
-import { magicAcBonus } from '../utils/magicItemInventory';
-import { equippedShieldBonus, equipmentForSlug } from '../utils/customItems';
+import { equipmentForSlug } from '../utils/customItems';
+import { recalculateAC as armorClassFor } from '../utils/equipmentUtils';
 import { addStartingGear } from '../utils/equipmentMatching';
 // import { CANTRIPS_KNOWN_BY_CLASS } from '../data/cantrips';
 import {
@@ -300,29 +300,7 @@ export const refreshCharacterResources = (character: Character): Character => {
   return character;
 };
 
-export const recalculateAC = (character: Character): number => {
-    let armorClass = 10 + character.abilities.DEX.modifier; // Default unarmored
-
-    if (character.equippedArmor) {
-        const armor = equipmentForSlug(character, character.equippedArmor);
-        if (armor?.armor_class) {
-            if (armor.armor_category === 'Light') {
-                armorClass = armor.armor_class.base + character.abilities.DEX.modifier;
-            } else if (armor.armor_category === 'Medium') {
-                const dexBonus = Math.min(character.abilities.DEX.modifier, armor.armor_class.max_bonus || 2);
-                armorClass = armor.armor_class.base + dexBonus;
-            } else if (armor.armor_category === 'Heavy') {
-                armorClass = armor.armor_class.base;
-            }
-        }
-    }
-
-    armorClass += equippedShieldBonus(character);
-
-    armorClass += magicAcBonus(character);
-
-    return armorClass;
-};
+export const recalculateAC = (character: Character): number => armorClassFor(character);
 
 export const toggleInspiration = async (
     characterId: string,

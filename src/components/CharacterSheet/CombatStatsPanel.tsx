@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Shield, Dice6, Footprints, Plus } from 'lucide-react';
+import { Shield, Dice6, Footprints, Plus, Eye } from 'lucide-react';
 import { Character } from '../../types/dnd';
 import { createInitiativeRoll, createAdvantageRoll, createDisadvantageRoll, DiceRoll } from '../../services/diceService';
 import { formatModifier } from '../../utils/formatters';
@@ -7,6 +7,8 @@ import { equipmentForSlug } from '../../utils/customItems';
 import { HitDice } from './HitDice';
 import { DeathSaves } from './DeathSaves';
 import { calculateNaturalArmorClass } from '../../utils/speciesGrantUtils';
+import { classUnarmoredDefense } from '../../utils/equipmentUtils';
+import { passiveScore } from '../../utils/sheetStats';
 import { sumMagicBonus } from '../../utils/magicItemInventory';
 import { useMagicItemIndex } from '../../hooks/useMagicItemIndex';
 
@@ -183,6 +185,12 @@ export const CombatStatsPanel: React.FC<CombatStatsPanelProps> = ({
         parts.push(`DEX: ${dexMod >= 0 ? '+' : ''}${dexMod}`);
         total += dexMod;
       }
+      const defense = classUnarmoredDefense(character);
+      if (defense !== undefined) {
+        parts.length = 0;
+        parts.push(`Unarmored Defense: ${defense}`);
+        total = defense;
+      }
     }
 
     // Natural armor (species trait): applies when it beats the armor above (or armor can't be worn)
@@ -224,14 +232,15 @@ export const CombatStatsPanel: React.FC<CombatStatsPanelProps> = ({
   const isPaperSheet = layoutMode === 'paper-sheet';
   const bgClass = isPaperSheet ? 'bg-[#f5ebd2]' : 'bg-theme-tertiary/50';
   const hoverBgClass = isPaperSheet ? 'hover:bg-[#ebe1c8]' : 'hover:bg-theme-hover';
-  const borderClass = isPaperSheet ? 'border-[#1e140a]/20' : 'border-theme-secondary';
+  const borderClass = isPaperSheet ? 'border border-[#1e140a]/20' : '';
+  const ruleClass = isPaperSheet ? 'border-[#1e140a]/20' : 'border-theme-secondary';
   const textPrimaryClass = isPaperSheet ? 'text-[#1e140a]' : 'text-theme-primary';
   const textSecondaryClass = isPaperSheet ? 'text-[#3d2817]' : 'text-theme-tertiary';
   const textBrownClass = isPaperSheet ? 'text-[#8b4513]' : 'text-accent-blue';
   const iconClass = isPaperSheet ? 'text-[#8b4513]' : 'text-theme-muted';
   const inputBgClass = isPaperSheet ? 'bg-[#fcf6e3]' : 'bg-theme-quaternary';
   const inputTextClass = isPaperSheet ? 'text-[#1e140a]' : 'text-theme-primary';
-  const inputBorderClass = isPaperSheet ? 'border-[#1e140a]/20' : 'border-theme-muted';
+  const inputBorderClass = isPaperSheet ? 'border-[#1e140a]/20' : 'border-transparent';
   const inputFocusBorderClass = isPaperSheet ? 'focus:border-[#8b4513]' : 'focus:border-accent-blue';
   const buttonRedBgClass = isPaperSheet ? 'bg-[#8b0000]' : 'bg-accent-red';
   const buttonRedHoverClass = isPaperSheet ? 'hover:bg-red-700' : 'hover:bg-red-600';
@@ -241,26 +250,22 @@ export const CombatStatsPanel: React.FC<CombatStatsPanelProps> = ({
   const buttonBrownHoverClass = isPaperSheet ? 'hover:bg-[#a0522d]' : 'hover:bg-blue-600';
   const hpGreenClass = isPaperSheet ? 'text-[#228b22]' : 'text-accent-green';
   const hpTextClass = isPaperSheet ? 'text-[#fcf6e3]' : 'text-white';
+  const boxRadius = isPaperSheet ? 'rounded-sm' : 'rounded-lg';
 
   return (
     <div className="space-y-3">
-      <div className="flex items-center justify-between pb-2 border-b border-theme-border">
-        <div className="flex items-center gap-2">
-          <Shield className="w-5 h-5 text-accent-red" />
-          <h2 className="text-xl font-bold">Combat Stats</h2>
-        </div>
-        <div className={`text-[11px] uppercase tracking-[0.16em] font-semibold ${
-          isPaperSheet ? 'text-[#3d2817]' : 'text-theme-muted'
-        }`}>
-          Survivability
-        </div>
+      <div className={`flex items-center gap-2 pb-2 border-b ${isPaperSheet ? 'border-[#1e140a]/20' : 'border-theme-secondary'}`}>
+        <Shield className={`w-4 h-4 ${isPaperSheet ? 'text-[#8b4513]' : 'text-accent-red'}`} />
+        <h2 className={`text-sm font-bold uppercase tracking-wider font-cinzel ${isPaperSheet ? 'text-[#3d2817]' : 'text-theme-muted'}`}>
+          Combat Stats
+        </h2>
       </div>
 
-      {/* Top Row - AC, Initiative, Speed */}
-      <div className="grid grid-cols-3 gap-3">
+      {/* Top Row - AC, Initiative, Speed, Passive Perception */}
+      <div className="grid grid-cols-4 gap-2">
         {/* Armor Class */}
         <div
-          className={`flex flex-col items-center ${bgClass} p-3 rounded-sm border ${borderClass} cursor-help`}
+          className={`flex flex-col items-center ${bgClass} p-3 ${boxRadius} ${borderClass} cursor-help`}
           title={getACBreakdown().join('\n')}
         >
           <Shield className={`w-5 h-5 ${iconClass} mb-1`} />
@@ -278,7 +283,7 @@ export const CombatStatsPanel: React.FC<CombatStatsPanelProps> = ({
                 prev === 'normal' ? 'advantage' : prev === 'advantage' ? 'disadvantage' : 'normal'
               );
             }}
-            className={`flex flex-col items-center ${bgClass} p-3 rounded-sm border ${borderClass} ${hoverBgClass} transition-colors cursor-pointer w-full h-full`}
+            className={`flex flex-col items-center ${bgClass} p-3 ${boxRadius} ${borderClass} ${hoverBgClass} transition-colors cursor-pointer w-full h-full`}
             title={`Roll Initiative (${initiativeRollType}) - Right-click to cycle`}
           >
             <div className="flex items-center gap-1 mb-1">
@@ -289,22 +294,29 @@ export const CombatStatsPanel: React.FC<CombatStatsPanelProps> = ({
                 </span>
               )}
             </div>
-            <span className={`text-xs font-cinzel font-semibold ${textSecondaryClass} uppercase`}>Init</span>
+            <span className={`text-xs font-cinzel font-semibold ${textSecondaryClass} uppercase text-center leading-tight`}>Initiative</span>
             <div className={`text-2xl font-cinzel font-extrabold ${textBrownClass}`}>{formatModifier(character.initiative)}</div>
           </button>
         </div>
 
         {/* Speed */}
-        <div className={`flex flex-col items-center ${bgClass} p-3 rounded-sm border ${borderClass}`}>
+        <div className={`flex flex-col items-center ${bgClass} p-3 ${boxRadius} ${borderClass}`}>
           <Footprints className={`w-5 h-5 ${iconClass} mb-1`} />
           <span className={`text-xs font-cinzel font-semibold ${textSecondaryClass} uppercase`}>Speed</span>
           <div className={`text-xl font-cinzel font-extrabold ${textPrimaryClass}`}>{getSpeed()} ft</div>
+        </div>
+
+        {/* Passive Perception */}
+        <div className={`flex flex-col items-center ${bgClass} p-3 ${boxRadius} ${borderClass}`}>
+          <Eye className={`w-5 h-5 ${iconClass} mb-1`} />
+          <span className={`text-xs font-cinzel font-semibold ${textSecondaryClass} uppercase text-center leading-tight`}>Passive Perception</span>
+          <div className={`text-2xl font-cinzel font-extrabold ${textPrimaryClass}`}>{passiveScore(character, 'Perception')}</div>
         </div>
       </div>
 
       {speciesLines.length > 0 && (
         <dl
-          className={`${bgClass} border ${borderClass} rounded-sm p-3 space-y-1 text-sm`}
+          className={`${bgClass} ${borderClass} ${boxRadius} p-3 space-y-1 text-sm`}
           data-testid="species-grants-summary"
         >
           {speciesLines.map(line => (
@@ -317,7 +329,7 @@ export const CombatStatsPanel: React.FC<CombatStatsPanelProps> = ({
       )}
 
       {/* Middle Section - Hit Points */}
-      <div className={`${bgClass} border ${borderClass} rounded-sm p-3 space-y-2`}>
+      <div className={`${bgClass} ${borderClass} ${boxRadius} p-3 space-y-2`}>
         {/* HP Maximum */}
         <div className="flex items-center justify-between">
           <span className={`text-xs font-cinzel font-semibold ${textSecondaryClass} uppercase`}>Hit Point Maximum</span>
@@ -325,7 +337,7 @@ export const CombatStatsPanel: React.FC<CombatStatsPanelProps> = ({
         </div>
 
         {/* Current HP */}
-        <div className={`flex items-center justify-between border-t ${borderClass} pt-2`}>
+        <div className={`flex items-center justify-between border-t ${ruleClass} pt-2`}>
           <span className={`text-xs font-cinzel font-semibold ${textSecondaryClass} uppercase`}>Current Hit Points</span>
           <div className="flex items-center gap-2">
             <button
@@ -349,7 +361,7 @@ export const CombatStatsPanel: React.FC<CombatStatsPanelProps> = ({
         </div>
 
         {/* Temporary HP */}
-        <div className={`flex items-center justify-between border-t ${borderClass} pt-2`}>
+        <div className={`flex items-center justify-between border-t ${ruleClass} pt-2`}>
           <span className={`text-xs font-cinzel font-semibold ${textSecondaryClass} uppercase`}>Temporary Hit Points</span>
           <div className="flex items-center gap-2">
             {character.temporaryHitPoints && character.temporaryHitPoints > 0 ? (

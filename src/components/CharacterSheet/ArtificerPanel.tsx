@@ -120,7 +120,7 @@ export const ArtificerPanel: React.FC<ArtificerPanelProps> = ({ character, onUpd
                 elixirs[index] = event.target.value;
                 update({ ...character, artificerState: { ...state, elixirs } });
               }}
-              className="mt-1 w-full rounded border border-theme-border bg-theme-tertiary px-2 py-1 text-sm"
+              className="mt-1 w-full rounded bg-theme-tertiary px-2 py-1 text-sm"
             >
               <option value="">Effect</option>
               {elixirEffects(character.edition).map(effect => <option key={effect} value={effect}>{effect}</option>)}
@@ -135,7 +135,7 @@ export const ArtificerPanel: React.FC<ArtificerPanelProps> = ({ character, onUpd
           <select
             value={state.armorModel ?? ''}
             onChange={event => update({ ...character, artificerState: { ...state, armorModel: event.target.value } })}
-            className="mt-1 w-full rounded border border-theme-border bg-theme-tertiary px-2 py-1"
+            className="mt-1 w-full rounded bg-theme-tertiary px-2 py-1"
           >
             <option value="">Choose a model</option>
             {armorerModels(character.edition).map(model => <option key={model} value={model}>{model}</option>)}
@@ -166,7 +166,7 @@ export const ArtificerPanel: React.FC<ArtificerPanelProps> = ({ character, onUpd
               <select
                 value={state.cannon.size}
                 onChange={event => update({ ...character, artificerState: { ...state, cannon: { ...state.cannon!, size: event.target.value as 'Small' | 'Tiny' } } })}
-                className="rounded border border-theme-border bg-theme-tertiary px-2 py-1"
+                className="rounded bg-theme-tertiary px-2 py-1"
               >
                 <option value="Small">Small</option>
                 <option value="Tiny">Tiny</option>
@@ -175,7 +175,7 @@ export const ArtificerPanel: React.FC<ArtificerPanelProps> = ({ character, onUpd
                 <select
                   value={state.cannon.mode}
                   onChange={event => update({ ...character, artificerState: { ...state, cannon: { ...state.cannon!, mode: event.target.value } } })}
-                  className="rounded border border-theme-border bg-theme-tertiary px-2 py-1"
+                  className="rounded bg-theme-tertiary px-2 py-1"
                 >
                   {CANNON_MODES.map(mode => <option key={mode} value={mode}>{mode}</option>)}
                 </select>
@@ -206,7 +206,7 @@ export const ArtificerPanel: React.FC<ArtificerPanelProps> = ({ character, onUpd
             min={0}
             value={state.defenderHp ?? ''}
             onChange={event => update({ ...character, artificerState: { ...state, defenderHp: Number(event.target.value) } })}
-            className="mt-1 w-full rounded border border-theme-border bg-theme-tertiary px-2 py-1"
+            className="mt-1 w-full rounded bg-theme-tertiary px-2 py-1"
           />
         </label>
       )}

@@ -9,6 +9,7 @@ import { resolveSpeciesGrants, speciesMovement } from './speciesGrantUtils';
 import { subclassFeaturesUpToLevel, type SubclassFeatureMenu } from './subclassCatalog';
 import { applyOptionalFeatureGrants, getOptionalFeature, levelUpNeedsOptionalFeatures, resolveOptionalFeatureSlug } from './optionalFeatures';
 import { applyFeatAbilityIncreases, resolveFeatGrants } from './featGrantUtils';
+import { jackOfAllTradesBonus } from './sheetStats';
 import { AbilityName, Character, CharacterClassEntry, LevelUpChoices, SkillName } from '../types/dnd';
 import {
   ClassProgression,
@@ -1262,10 +1263,11 @@ function applyMulticlassProficiencies(character: Character, classSlug: string, c
   };
 
   const pb = character.proficiencyBonus;
+  const jack = jackOfAllTradesBonus(character);
   const skills = { ...character.skills };
   (choices.multiclassSkills ?? []).slice(0, gained.skills).forEach(skill => {
     if (skills[skill] && !skills[skill].proficient) {
-      skills[skill] = { ...skills[skill], proficient: true, value: skills[skill].value + pb };
+      skills[skill] = { ...skills[skill], proficient: true, value: skills[skill].value + pb - jack };
     }
   });
   character.skills = skills;
@@ -1376,10 +1378,11 @@ export function applyFeatGrants(character: Character, featSlug: string): void {
   });
 
   const pb = character.proficiencyBonus;
+  const jack = jackOfAllTradesBonus(character);
   const skills = { ...character.skills };
   g.skills.forEach((skill: SkillName) => {
     if (skills[skill] && !skills[skill].proficient) {
-      skills[skill] = { ...skills[skill], proficient: true, value: skills[skill].value + pb };
+      skills[skill] = { ...skills[skill], proficient: true, value: skills[skill].value + pb - jack };
     }
   });
   g.expertise.forEach((skill: SkillName) => {

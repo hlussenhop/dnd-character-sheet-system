@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { Character, Equipment } from '../types/dnd'
 import {
   hasArcheryFightingStyle,
+  inventoryRowIsMagic,
   isMagicWeapon,
   isProficientWithWeapon,
   weaponAttackBonus,
@@ -65,6 +66,7 @@ describe('weapon attack bonus', () => {
     expect(weaponDamageText(enhanced, bow)).toBe('1d8+6 Piercing + 1d6 Fire')
     expect(weaponDisplayName(enhanced, bow)).toBe('+1 Longbow')
     expect(isMagicWeapon(enhanced, 'longbow')).toBe(true)
+    expect(inventoryRowIsMagic(enhanced.inventory![0])).toBe(true)
     expect(enhanced.inventory?.[0].weaponCustom).not.toHaveProperty('name')
   })
 
@@ -95,6 +97,14 @@ describe('weapon attack bonus', () => {
 
     const unmarked = withWeaponCustomization(attuned, 'longbow', { magicBonus: 1 })
     expect(unmarked.inventory?.[0]).not.toHaveProperty('attuned')
+  })
+
+  it('counts a +1 or marked-magical row, and leaves a plain weapon out', () => {
+    expect(inventoryRowIsMagic({ equipmentSlug: 'longbow', quantity: 1, equipped: true, weaponCustom: { magicBonus: 1 } })).toBe(true)
+    expect(inventoryRowIsMagic({ equipmentSlug: 'longbow', quantity: 1, equipped: true, weaponCustom: { magical: true } })).toBe(true)
+    expect(inventoryRowIsMagic({ equipmentSlug: 'leather', quantity: 1, equipped: true, armorCustom: { magicBonus: 1 } })).toBe(true)
+    expect(inventoryRowIsMagic({ equipmentSlug: 'magic:oathbow', quantity: 1, equipped: true, magicItemSlug: 'oathbow' })).toBe(true)
+    expect(inventoryRowIsMagic({ equipmentSlug: 'staff', quantity: 1, equipped: false })).toBe(false)
   })
 
   it('matches a plural weapon name such as Longbows', () => {

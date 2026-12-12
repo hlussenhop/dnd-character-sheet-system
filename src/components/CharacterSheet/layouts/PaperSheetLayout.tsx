@@ -2,6 +2,7 @@ import React from 'react';
 import { CharacterSheetProps } from '../../../types/components';
 import { characterHasSpellPage } from '../sheetPageState';
 import { formatClassAndLevel } from '../../../utils/multiclass';
+import { passiveScore } from '../../../utils/sheetStats';
 import {
   CharacterHeader,
   SavingThrows,
@@ -130,7 +131,7 @@ export const PaperSheetLayout: React.FC<CharacterSheetProps> = (props) => {
             <div className="flex items-center justify-between">
               <span className="text-xs font-cinzel font-bold text-[#3d2817] uppercase tracking-wide">Passive Wisdom (Perception)</span>
               <span className="text-2xl font-cinzel font-bold text-[#8b4513]">
-                {10 + (character.skills.Perception?.value || 0)}
+                {passiveScore(character, 'Perception')}
               </span>
             </div>
           </div>

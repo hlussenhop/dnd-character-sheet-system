@@ -82,7 +82,7 @@ export const NotesSection: React.FC<NotesSectionProps> = ({
           <div
             role="group"
             aria-label="Note columns"
-            className={paper ? 'inline-flex border-2 border-[#1e140a]' : 'inline-flex overflow-hidden rounded-lg border border-theme-primary'}
+            className={paper ? 'inline-flex border-2 border-[#1e140a]' : 'inline-flex overflow-hidden rounded-lg bg-theme-tertiary'}
           >
             {([1, 2, 3] as const).map(count => (
               <button
@@ -126,7 +126,7 @@ export const NotesSection: React.FC<NotesSectionProps> = ({
             key={note.id}
             className={paper
               ? 'bg-[#fcf6e3] border-2 border-[#1e140a] rounded-sm p-4 space-y-2'
-              : 'bg-theme-secondary border border-theme-primary rounded-lg p-4 space-y-2'}
+              : 'bg-theme-secondary rounded-lg p-4 space-y-2'}
           >
             <div className="flex items-start gap-2">
               <input
@@ -138,7 +138,7 @@ export const NotesSection: React.FC<NotesSectionProps> = ({
                 onBlur={() => persist(notesRef.current)}
                 className={paper
                   ? 'min-w-0 flex-1 bg-transparent border-b border-[#1e140a]/40 font-cinzel text-lg text-[#1e140a] placeholder:text-[#3d2817]/50 focus:outline-none'
-                  : 'min-w-0 flex-1 bg-transparent border-b border-theme-primary font-cinzel text-lg text-white placeholder:text-theme-disabled focus:outline-none focus:border-accent-blue'}
+                  : 'min-w-0 flex-1 bg-transparent border-b border-theme-secondary font-cinzel text-lg text-white placeholder:text-theme-disabled focus:outline-none focus:border-accent-blue'}
               />
               <button
                 type="button"

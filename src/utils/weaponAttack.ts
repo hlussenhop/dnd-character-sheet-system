@@ -1,4 +1,4 @@
-import type { Character, Equipment, WeaponCustomization } from '../types/dnd';
+import type { Character, Equipment, EquippedItem, WeaponCustomization } from '../types/dnd';
 import { armorerIntWeapon, battleSmithIntAttack } from './artificer';
 
 type WeaponRef = Pick<Equipment, 'name' | 'weapon_category' | 'properties' | 'weapon_range'> & { slug?: string };
@@ -49,6 +49,22 @@ export function weaponDisplayName(character: Character, weapon: Pick<Equipment, 
   const custom = weaponCustomization(character, weapon.slug);
   if (custom?.name?.trim()) return custom.name.trim();
   return custom?.magicBonus ? `+${custom.magicBonus} ${weapon.name}` : weapon.name;
+}
+
+/** A catalog magic item, an infusion, or gear the player marked magical, including a +1 weapon. */
+export function inventoryRowIsMagic(item: Pick<EquippedItem, 'equipmentSlug' | 'magicItemSlug' | 'replicated' | 'customItem' | 'weaponCustom' | 'armorCustom'>): boolean {
+  return Boolean(
+    item.magicItemSlug
+    || item.replicated
+    || item.equipmentSlug.startsWith('magic:')
+    || item.customItem?.magical
+    || item.customItem?.weapon?.magicBonus
+    || item.customItem?.armor?.magicBonus
+    || item.weaponCustom?.magical
+    || item.weaponCustom?.magicBonus
+    || item.armorCustom?.magical
+    || item.armorCustom?.magicBonus
+  );
 }
 
 export function isMagicWeapon(character: Character, slug: string | undefined): boolean {
@@ -117,22 +133,32 @@ export function weaponAttackBonus(character: Character, weapon: WeaponRef): numb
   return ability + proficiency + archery + (custom?.magicBonus ?? 0) + (custom?.attackBonus ?? 0);
 }
 
+interface DamageOptions {
+  /** False for off-hand and Cleave hits: the modifier counts only when it is negative. */
+  addAbility?: boolean;
+}
+
+const damageAbility = (character: Character, weapon: WeaponRef, options?: DamageOptions): number => {
+  const modifier = weaponAbilityModifier(character, weapon);
+  return options?.addAbility === false ? Math.min(0, modifier) : modifier;
+};
+
 /** Damage dice and flat bonus, e.g. "1d8+4". Extra dice from the edits come after, e.g. "1d8+4+1d6". */
-export function weaponDamageNotation(character: Character, weapon: WeaponRef & Pick<Equipment, 'damage'>): string {
+export function weaponDamageNotation(character: Character, weapon: WeaponRef & Pick<Equipment, 'damage'>, options?: DamageOptions): string {
   const custom = activeCustomization(character, weapon.slug);
   const dice = custom?.damageDice?.trim() || weapon.damage?.damage_dice;
   if (!dice) return '0';
-  const flat = weaponAbilityModifier(character, weapon) + (custom?.magicBonus ?? 0) + (custom?.damageBonus ?? 0);
+  const flat = damageAbility(character, weapon, options) + (custom?.magicBonus ?? 0) + (custom?.damageBonus ?? 0);
   const extra = custom?.extraDamageDice?.trim();
   return `${dice}${flat === 0 ? '' : flat > 0 ? `+${flat}` : flat}${extra ? `+${extra}` : ''}`;
 }
 
 /** Readable damage, e.g. "1d8+4 piercing + 1d6 fire". */
-export function weaponDamageText(character: Character, weapon: WeaponRef & Pick<Equipment, 'damage'>): string {
+export function weaponDamageText(character: Character, weapon: WeaponRef & Pick<Equipment, 'damage'>, options?: DamageOptions): string {
   const custom = activeCustomization(character, weapon.slug);
   const dice = custom?.damageDice?.trim() || weapon.damage?.damage_dice;
   if (!dice) return 'Special';
-  const flat = weaponAbilityModifier(character, weapon) + (custom?.magicBonus ?? 0) + (custom?.damageBonus ?? 0);
+  const flat = damageAbility(character, weapon, options) + (custom?.magicBonus ?? 0) + (custom?.damageBonus ?? 0);
   const type = custom?.damageType?.trim() || weapon.damage?.damage_type || 'damage';
   const base = `${dice}${flat === 0 ? '' : flat > 0 ? `+${flat}` : flat} ${type}`;
   const extra = custom?.extraDamageDice?.trim();

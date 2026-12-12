@@ -115,7 +115,7 @@ const FeatureRow: React.FC<{
             onChange={event => choose(character, onUpdateCharacter, row.choiceKey!, event.target.value)}
             className={paper
               ? 'mt-2 w-full rounded-sm border border-[#1e140a]/40 bg-[#fcf6e3] px-2 py-1 text-xs text-[#3d2817]'
-              : 'mt-2 w-full rounded-lg border border-theme-primary bg-theme-primary px-2 py-1 text-sm text-theme-primary'}
+              : 'mt-2 w-full rounded-lg bg-theme-tertiary px-2 py-1 text-sm text-theme-primary'}
           >
             <option value="">Choose one</option>
             {row.options.map(option => (

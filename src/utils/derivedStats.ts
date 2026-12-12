@@ -5,6 +5,8 @@
 
 import type { AbilityName, Character, SkillName } from '../types/dnd';
 import { SKILL_TO_ABILITY } from '../services/dataService';
+import { recalculateAC } from './equipmentUtils';
+import { hasInitiativeProficiency, jackOfAllTradesBonus, spellAttackBonus, spellSaveDC } from './sheetStats';
 
 const modifierOf = (character: Character, ability: AbilityName): number =>
   character.abilities?.[ability]?.modifier ?? 0;
@@ -30,22 +32,40 @@ export function refreshDerivedStats(before: Character, after: Character): Charac
   (Object.keys(skills) as SkillName[]).forEach(skill => {
     const ability = SKILL_TO_ABILITY[skill];
     if (!skills[skill] || !ability) return;
-    const change = modifierChange(ability) + pbChange * proficiencyMultiple(before, skill);
+    const trainedBefore = proficiencyMultiple(before, skill);
+    let change = modifierChange(ability);
+    if (trainedBefore > 0) {
+      change += pbChange * trainedBefore;
+    } else if (proficiencyMultiple(after, skill) === 0) {
+      change += jackOfAllTradesBonus(after) - jackOfAllTradesBonus(before);
+    }
     if (change !== 0) skills[skill] = { ...skills[skill], value: skills[skill].value + change };
   });
 
+  const abilityMod = after.spellcasting ? modifierOf(after, after.spellcasting.ability) : 0;
   const spellcasting = after.spellcasting
     ? {
         ...after.spellcasting,
-        spellSaveDC: 8 + after.proficiencyBonus + modifierOf(after, after.spellcasting.ability),
-        spellAttackBonus: after.proficiencyBonus + modifierOf(after, after.spellcasting.ability),
+        spellSaveDC: spellSaveDC(after.proficiencyBonus, abilityMod),
+        spellAttackBonus: spellAttackBonus(after.proficiencyBonus, abilityMod),
       }
     : after.spellcasting;
+
+  const proficientBefore = hasInitiativeProficiency(before);
+  const proficientAfter = hasInitiativeProficiency(after);
+  let initiative = (after.initiative ?? 0) + modifierChange('DEX');
+  if (proficientBefore && proficientAfter) initiative += pbChange;
+  const jackInitiative = (character: Character, proficient: boolean) =>
+    character.edition === '2014' && !proficient ? jackOfAllTradesBonus(character) : 0;
+  initiative += jackInitiative(after, proficientAfter) - jackInitiative(before, proficientBefore);
+
+  const armorTouched = modifierChange('DEX') !== 0 || modifierChange('CON') !== 0 || modifierChange('WIS') !== 0;
 
   return {
     ...after,
     skills,
-    initiative: (after.initiative ?? 0) + modifierChange('DEX'),
+    initiative,
+    armorClass: armorTouched ? recalculateAC(after) : after.armorClass,
     spellcasting,
   };
 }

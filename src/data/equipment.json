@@ -3001,9 +3001,9 @@
         "url": "/api/2024/equipment-categories/armor"
       },
       {
-        "index": "light-armor",
-        "name": "Light Armor",
-        "url": "/api/2024/equipment-categories/light-armor"
+        "index": "medium-armor",
+        "name": "Medium Armor",
+        "url": "/api/2024/equipment-categories/medium-armor"
       }
     ],
     "armor_class": {
@@ -3017,7 +3017,7 @@
     },
     "don_time": "5 minutes",
     "doff_time": "1 minute",
-    "stealth_disadvantage": false,
+    "stealth_disadvantage": true,
     "str_minimum": 0,
     "weight": 12,
     "url": "/api/2024/equipment/hide-armor"

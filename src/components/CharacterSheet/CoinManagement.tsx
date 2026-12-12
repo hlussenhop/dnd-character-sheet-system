@@ -39,15 +39,15 @@ export const CoinManagement: React.FC<CoinManagementProps> = ({
 
   if (compact) {
     return (
-      <div className="bg-yellow-900 rounded-lg border-l-4 border-yellow-500 p-2">
-        <h3 className="text-sm font-bold text-accent-yellow-light mb-2 flex items-center gap-1">
-          <Coins className="w-4 h-4" />
+      <div>
+        <h3 className="text-sm font-bold text-theme-muted mb-4 flex items-center justify-center gap-1 uppercase tracking-wider font-cinzel">
+          <Coins className="w-4 h-4 text-accent-yellow" />
           Currency
         </h3>
 
         {/* Direct Edit Coin Display */}
-        <div className="flex justify-between gap-1 mb-2">
-          <div className="text-center p-1 bg-theme-secondary/50 rounded flex-1">
+        <div className="flex justify-between gap-2 mb-2">
+          <div className="text-center p-3 bg-theme-tertiary/50 rounded-lg flex-1">
             <input
               type="number"
               value={currency.cp}
@@ -57,7 +57,7 @@ export const CoinManagement: React.FC<CoinManagementProps> = ({
             />
             <div className="text-xs text-theme-disabled">CP</div>
           </div>
-          <div className="text-center p-1 bg-theme-secondary/50 rounded flex-1">
+          <div className="text-center p-3 bg-theme-tertiary/50 rounded-lg flex-1">
             <input
               type="number"
               value={currency.sp}
@@ -67,7 +67,7 @@ export const CoinManagement: React.FC<CoinManagementProps> = ({
             />
             <div className="text-xs text-theme-disabled">SP</div>
           </div>
-          <div className="text-center p-1 bg-theme-secondary/50 rounded flex-1">
+          <div className="text-center p-3 bg-theme-tertiary/50 rounded-lg flex-1">
             <input
               type="number"
               value={currency.gp}
@@ -77,7 +77,7 @@ export const CoinManagement: React.FC<CoinManagementProps> = ({
             />
             <div className="text-xs text-theme-disabled">GP</div>
           </div>
-          <div className="text-center p-1 bg-theme-secondary/50 rounded flex-1">
+          <div className="text-center p-3 bg-theme-tertiary/50 rounded-lg flex-1">
             <input
               type="number"
               value={currency.pp}
@@ -90,7 +90,7 @@ export const CoinManagement: React.FC<CoinManagementProps> = ({
         </div>
 
         {/* Total Value */}
-        <div className="text-center p-1 bg-theme-secondary/30 rounded">
+        <div className="text-center p-3 bg-theme-tertiary rounded-lg">
           <div className="text-sm font-bold text-theme-primary">{totalValue.toFixed(2)} gp</div>
         </div>
       </div>
@@ -118,34 +118,34 @@ export const CoinManagement: React.FC<CoinManagementProps> = ({
   };
 
   return (
-    <div className="bg-yellow-900 rounded-xl shadow-lg border-l-4 border-yellow-500 p-4">
-      <h3 className="text-lg font-bold text-accent-yellow-light mb-4 flex items-center gap-2">
-        <Coins className="w-5 h-5" />
+    <div>
+      <h3 className="text-sm font-bold text-theme-muted mb-4 flex items-center gap-2 uppercase tracking-wider font-cinzel">
+        <Coins className="w-4 h-4 text-accent-yellow" />
         Coin Pouch
       </h3>
 
       {/* Current Coins */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4">
-        <div className="text-center p-3 bg-theme-secondary/50 rounded-lg">
+        <div className="text-center p-3 bg-theme-tertiary/50 rounded-lg">
           <div className="text-2xl font-bold text-orange-400">{currency.cp}</div>
           <div className="text-xs text-theme-muted">Copper</div>
         </div>
-        <div className="text-center p-3 bg-theme-secondary/50 rounded-lg">
+        <div className="text-center p-3 bg-theme-tertiary/50 rounded-lg">
           <div className="text-2xl font-bold text-theme-muted">{currency.sp}</div>
           <div className="text-xs text-theme-muted">Silver</div>
         </div>
-        <div className="text-center p-3 bg-theme-secondary/50 rounded-lg">
+        <div className="text-center p-3 bg-theme-tertiary/50 rounded-lg">
           <div className="text-2xl font-bold text-accent-yellow-light">{currency.gp}</div>
           <div className="text-xs text-theme-muted">Gold</div>
         </div>
-        <div className="text-center p-3 bg-theme-secondary/50 rounded-lg">
+        <div className="text-center p-3 bg-theme-tertiary/50 rounded-lg">
           <div className="text-2xl font-bold text-accent-blue-light">{currency.pp}</div>
           <div className="text-xs text-theme-muted">Platinum</div>
         </div>
       </div>
 
       {/* Total Value */}
-      <div className="text-center mb-4 p-3 bg-theme-secondary/30 rounded-lg">
+      <div className="text-center mb-4 p-3 bg-theme-tertiary rounded-lg">
         <div className="text-lg font-bold text-theme-primary">{totalValue.toFixed(2)} gp</div>
         <div className="text-xs text-theme-muted">Total Value</div>
       </div>

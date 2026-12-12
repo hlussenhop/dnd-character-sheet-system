@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Zap } from 'lucide-react';
+import { Sword, Zap } from 'lucide-react';
 import { CharacterSheetProps } from '../../../types/components';
 import {
   CharacterHeader,
@@ -72,11 +72,11 @@ export const ClassicDndLayout: React.FC<CharacterSheetProps> = ({
           <div className="col-span-9 flex flex-col gap-4">
           <div className="grid grid-cols-9 gap-4 items-start">
           {/* LEFT COLUMN - Core Stats + Progression */}
-          <div className="col-span-3">
+          <div className="col-span-3 flex flex-col gap-4">
             {/* Two-Column Layout within Left Panel */}
             <div className="grid grid-cols-12 gap-4">
               {/* LEFT SUB-COLUMN (35%) - Ability Scores */}
-              <div className="col-span-4 bg-theme-secondary border border-theme-secondary rounded-lg p-4 shadow-lg">
+              <div className="col-span-4 bg-theme-secondary rounded-lg p-4 shadow-lg">
                 <h2 className="text-sm font-bold text-center mb-4 text-theme-muted uppercase tracking-wider font-cinzel">
                   Ability Scores
                 </h2>
@@ -94,7 +94,7 @@ export const ClassicDndLayout: React.FC<CharacterSheetProps> = ({
                 {/* Inspiration and Proficiency - Stacked Vertically */}
                 <div className="space-y-3">
                   {/* Inspiration */}
-                  <div className="bg-theme-secondary border border-theme-secondary rounded-lg p-3 shadow-lg">
+                  <div className="bg-theme-secondary rounded-lg p-3 shadow-lg">
                     <div className="flex items-center justify-between">
                       <h3 className="text-sm font-bold text-theme-muted uppercase tracking-wider font-cinzel">
                         Inspiration
@@ -112,7 +112,7 @@ export const ClassicDndLayout: React.FC<CharacterSheetProps> = ({
                   </div>
 
                   {/* Proficiency Bonus */}
-                  <div className="bg-theme-secondary border border-theme-secondary rounded-lg p-3 shadow-lg">
+                  <div className="bg-theme-secondary rounded-lg p-3 shadow-lg">
                     <div className="flex items-center justify-between">
                       <h3 className="text-sm font-bold text-theme-muted uppercase tracking-wider font-cinzel">
                         Proficiency
@@ -127,7 +127,7 @@ export const ClassicDndLayout: React.FC<CharacterSheetProps> = ({
                 </div>
 
                 {/* Saving Throws */}
-                <div className="bg-theme-secondary border border-theme-secondary rounded-lg p-4 shadow-lg">
+                <div className="bg-theme-secondary rounded-lg p-4 shadow-lg">
                    <h3 className="text-sm font-bold text-center mb-3 text-theme-muted uppercase tracking-wider font-cinzel">
                      Saving Throws
                    </h3>
@@ -141,7 +141,7 @@ export const ClassicDndLayout: React.FC<CharacterSheetProps> = ({
                 </div>
 
                 {/* Skills */}
-                <div className="bg-theme-secondary border border-theme-secondary rounded-lg p-4 shadow-lg">
+                <div className="bg-theme-secondary rounded-lg p-4 shadow-lg">
                    <h3 className="text-sm font-bold text-center mb-4 text-theme-muted uppercase tracking-wider font-cinzel">
                      Skills
                    </h3>
@@ -157,7 +157,7 @@ export const ClassicDndLayout: React.FC<CharacterSheetProps> = ({
             </div>
 
              {/* Currency - Condensed */}
-             <div className="bg-theme-secondary border border-theme-secondary rounded-lg p-2 shadow-lg">
+             <div className="bg-theme-secondary rounded-lg p-4 shadow-lg">
                <CoinManagement
                  character={character}
                  onUpdateCharacter={onUpdateCharacter}
@@ -165,32 +165,26 @@ export const ClassicDndLayout: React.FC<CharacterSheetProps> = ({
                />
              </div>
 
-            {/* Progression - Experience & Attunement */}
-            <div className="bg-gradient-to-br from-theme-secondary/80 via-theme-tertiary/60 to-theme-secondary/80 border border-theme-border rounded-lg p-3 shadow-[0_10px_30px_rgba(0,0,0,0.35)]">
-              <div className="flex items-center justify-between pb-2 border-b border-theme-border">
-                <h2 className="text-sm font-bold text-theme-primary uppercase tracking-wider font-cinzel">
-                  Progression
-                </h2>
-                <span className="text-[11px] uppercase tracking-[0.16em] text-theme-muted font-semibold">
-                  XP & Attunement
-                </span>
-              </div>
-              <div className="space-y-3 pt-2">
-                <ExperiencePoints
-                  character={character}
-                  onUpdateCharacter={onUpdateCharacter}
-                />
-                <div className="border-t border-theme-border/60 pt-3">
-                  <AttunementSlots character={character} onUpdateCharacter={onUpdateCharacter} />
-                </div>
-              </div>
+            <div className="bg-theme-secondary rounded-lg p-4 shadow-lg">
+              <h2 className="text-sm font-bold text-center mb-4 text-theme-muted uppercase tracking-wider font-cinzel">
+                Progression
+              </h2>
+              <ExperiencePoints
+                character={character}
+                onUpdateCharacter={onUpdateCharacter}
+                onLevelUp={onLevelUp}
+              />
+            </div>
+
+            <div className="bg-theme-secondary rounded-lg p-4 shadow-lg">
+              <AttunementSlots character={character} onUpdateCharacter={onUpdateCharacter} />
             </div>
           </div>
 
           {/* CENTER COLUMN - Combat Stats, Attacks, Equipment */}
           <div className="col-span-6 space-y-4">
             {/* Combat Stats Panel - AC, Initiative, Speed, HP, Hit Dice, Death Saves */}
-            <div className="bg-theme-secondary border border-theme-secondary rounded-lg p-4 shadow-lg">
+            <div className="bg-theme-secondary rounded-lg p-4 shadow-lg">
                <CombatStatsPanel
                  character={character}
                  setRollResult={setRollResult}
@@ -203,8 +197,9 @@ export const ClassicDndLayout: React.FC<CharacterSheetProps> = ({
 
 
             {/* Attacks & Actions */}
-            <div className="bg-theme-secondary border border-theme-secondary rounded-lg p-4 shadow-lg">
-               <h2 className="text-sm font-bold mb-3 text-theme-muted uppercase tracking-wider font-cinzel">
+            <div className="bg-theme-secondary rounded-lg p-4 shadow-lg">
+               <h2 className="text-sm font-bold mb-3 text-theme-muted uppercase tracking-wider font-cinzel flex items-center gap-2">
+                 <Sword className="w-4 h-4 text-accent-red" />
                  Attacks & Spellcasting
                </h2>
                 <AttacksAndActions
@@ -223,7 +218,7 @@ export const ClassicDndLayout: React.FC<CharacterSheetProps> = ({
           {/* RIGHT COLUMN - stays beside the left and middle */}
           <div className="col-span-3 self-stretch flex flex-col gap-4">
               {/* Active Equipment */}
-              <div className="bg-theme-secondary border border-theme-secondary rounded-lg p-4 shadow-lg">
+              <div className="bg-theme-secondary rounded-lg p-4 shadow-lg">
                  <h2 className="text-sm font-bold mb-3 text-theme-muted uppercase tracking-wider font-cinzel">
                    Active Equipment
                  </h2>
@@ -234,7 +229,7 @@ export const ClassicDndLayout: React.FC<CharacterSheetProps> = ({
                </div>
 
               {/* Proficiencies & Languages */}
-              <div className="bg-theme-secondary border border-theme-secondary rounded-lg p-4 shadow-lg">
+              <div className="bg-theme-secondary rounded-lg p-4 shadow-lg">
                 <h2 className="text-sm font-bold mb-3 text-theme-muted uppercase tracking-wider font-cinzel">
                   Proficiencies & Languages
                 </h2>
@@ -242,7 +237,7 @@ export const ClassicDndLayout: React.FC<CharacterSheetProps> = ({
               </div>
 
               {/* Conditions */}
-             <div className="bg-theme-secondary border border-theme-secondary rounded-lg p-2 shadow-lg">
+             <div className="bg-theme-secondary rounded-lg p-4 shadow-lg">
                <Conditions
                  character={character}
                  onUpdateCharacter={onUpdateCharacter}

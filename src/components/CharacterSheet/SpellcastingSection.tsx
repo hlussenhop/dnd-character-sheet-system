@@ -21,17 +21,13 @@ import { formatModifier } from '../../utils/formatters';
 import { SpellChoiceModal } from '../SpellChoiceModal';
 import { SpellFilterSelect } from '../SpellFilterSelect';
 import { matchesSpellListFilter } from '../../utils/spellListFilter';
-
-type FeatGrantedSpell = NonNullable<NonNullable<Character['spellcasting']>['featGrantedSpells']>[number];
-
-type TraitSpellConfig = {
-  spellSlug: string;
-  minLevel: number;
-  rechargeType: 'at-will' | 'long-rest' | 'short-rest';
-  usesPerDay?: number;
-  spellLevelOverride?: number;
-  spellcastingAbility: 'STR' | 'DEX' | 'CON' | 'INT' | 'WIS' | 'CHA';
-};
+import {
+  buildSpellEntries,
+  castingTypes,
+  getTraitSpells,
+  levelTitle,
+  type SpellListEntry,
+} from '../../utils/sheetSpellEntries';
 
 const spellLabel = (slug: string) => SPELL_DATABASE.find(spell => spell.slug === slug)?.name ?? slug;
 
@@ -54,24 +50,6 @@ const SavedCastingPicks: React.FC<{ character: Character }> = ({ character }) =>
       )}
     </div>
   );
-};
-
-const TRAIT_SPELL_MAP: Record<string, TraitSpellConfig[]> = {
-  'Infernal Legacy': [
-    { spellSlug: 'thaumaturgy', minLevel: 1, rechargeType: 'at-will', spellcastingAbility: 'CHA' },
-    { spellSlug: 'hellish-rebuke', minLevel: 3, rechargeType: 'long-rest', usesPerDay: 1, spellLevelOverride: 2, spellcastingAbility: 'CHA' },
-    { spellSlug: 'darkness', minLevel: 5, rechargeType: 'long-rest', usesPerDay: 1, spellcastingAbility: 'CHA' },
-  ],
-};
-
-const getTraitSpells = (character: Character) => {
-  const traits = asList<string>(character.featuresAndTraits?.speciesTraits);
-  return traits.flatMap((trait) => {
-    const configs = TRAIT_SPELL_MAP[trait] || [];
-    return configs
-      .filter((config) => character.level >= config.minLevel)
-      .map((config) => ({ ...config, trait }));
-  });
 };
 
 // Helper function to get max prepared spells for a character
@@ -98,16 +76,6 @@ const preparedLimit = (character: Character, stats: ClassCastingStats[]): number
   return preparedSpellLimit(primaryClassSlug(character), character.level, modifier, character.edition);
 };
 
-/** Casting styles across all of the character's casting classes. */
-const castingTypes = (character: Character): Set<string> => {
-  const casting = character.spellcasting;
-  if (!casting) return new Set();
-  return new Set([
-    casting.spellcastingType,
-    ...asList<{ spellcastingType: string }>(casting.classCasting).map(item => item.spellcastingType),
-  ]);
-};
-
 const componentLabel = (spell: AppSpell): string => {
   const parts: string[] = [];
   if (spell.components?.verbal) parts.push('V');
@@ -116,84 +84,15 @@ const componentLabel = (spell: AppSpell): string => {
   return parts.join(' ') || 'None';
 };
 
-const levelTitle = (level: number): string => {
-  if (level === 0) return 'Cantrips';
-  const suffix = level === 1 ? 'st' : level === 2 ? 'nd' : level === 3 ? 'rd' : 'th';
-  return `${level}${suffix} level`;
-};
-
-const sheetCardClass = 'p-4 bg-theme-secondary border border-theme-secondary rounded-lg shadow-lg';
+const sheetCardClass = 'p-4 bg-theme-secondary rounded-lg shadow-lg';
 const sheetHeadingClass = 'text-sm font-bold text-theme-muted uppercase tracking-wider font-cinzel';
 
-type SpellSource = 'class' | 'trait' | 'feat' | 'spellbook';
-
-interface SpellListEntry {
-  key: string;
-  spell: AppSpell;
-  note?: string;
-  source: SpellSource;
-}
-
 const chipClass = (active: boolean): string =>
-  `px-3 py-1 rounded-full border text-xs font-medium transition-colors ${
+  `px-3 py-1 rounded-full text-xs font-medium transition-colors ${
     active
-      ? 'bg-accent-blue border-accent-blue text-white'
-      : 'bg-theme-tertiary border-theme-border text-theme-muted hover:text-theme-primary'
+      ? 'bg-accent-blue text-white'
+      : 'bg-theme-tertiary text-theme-muted hover:text-theme-primary'
   }`;
-
-const buildSpellEntries = (character: Character, traitSpells: ReturnType<typeof getTraitSpells>): SpellListEntry[] => {
-  const bySlug = new Map<string, SpellListEntry>();
-  const add = (slug: string, source: SpellSource, note?: string) => {
-    const spell = SPELL_DATABASE.find(entry => entry.slug === slug);
-    if (!spell) return;
-    const existing = bySlug.get(spell.slug);
-    if (existing) {
-      if (note && !existing.note?.includes(note)) {
-        existing.note = existing.note ? `${existing.note} · ${note}` : note;
-      }
-      return;
-    }
-    bySlug.set(spell.slug, { key: spell.slug, spell, source, note });
-  };
-
-  const casting = character.spellcasting;
-  const types = castingTypes(character);
-  if (casting) {
-    asList<string>(casting.cantripsKnown).forEach(slug => add(slug, 'class'));
-    if (types.has('known')) {
-      asList<string>(casting.spellsKnown).forEach(slug => add(slug, 'class'));
-    }
-    if (types.has('prepared') || types.has('wizard')) {
-      asList<string>(casting.preparedSpells).forEach(slug => add(slug, 'class'));
-      asList<string>(casting.alwaysPrepared).forEach(slug => add(slug, 'class', 'Always prepared'));
-    }
-    asList<FeatGrantedSpell>(casting.featGrantedSpells).forEach(featSpell => {
-      const recharge = featSpell.rechargeType === 'at-will' ? 'At will' : `${featSpell.usesPerDay || 1}/long rest`;
-      add(featSpell.spellSlug, 'feat', `${featSpell.featSlug} · ${featSpell.spellcastingAbility} · ${recharge}`);
-    });
-  }
-
-  traitSpells.forEach(traitSpell => {
-    const recharge = traitSpell.rechargeType === 'at-will' ? 'At will' : `${traitSpell.usesPerDay || 1}/long rest`;
-    const note = [
-      traitSpell.trait,
-      traitSpell.spellcastingAbility,
-      recharge,
-      traitSpell.spellLevelOverride ? `cast as ${levelTitle(traitSpell.spellLevelOverride)}` : '',
-    ].filter(Boolean).join(' · ');
-    add(traitSpell.spellSlug, 'trait', note);
-  });
-
-  if (casting && types.has('wizard')) {
-    asList<string>(casting.spellbook).forEach(slug => {
-      const spell = SPELL_DATABASE.find(entry => entry.slug === slug);
-      const note = spell?.ritual ? 'Ritual from spellbook' : 'Not prepared';
-      add(slug, 'spellbook', note);
-    });
-  }
-
-  return [...bySlug.values()].sort((a, b) => a.spell.level - b.spell.level || a.spell.name.localeCompare(b.spell.name));
-};
 
 const SpellRow: React.FC<{
   entry: SpellListEntry;
@@ -203,7 +102,7 @@ const SpellRow: React.FC<{
 }> = ({ entry, open, onToggle, onCard }) => {
   const { spell, note } = entry;
   return (
-    <div className={`rounded-lg border ${open ? 'border-accent-blue/70 bg-theme-tertiary/50' : 'border-theme-border/60 bg-theme-tertiary/40'}`}>
+    <div className={`rounded-lg bg-theme-tertiary ${open ? 'border border-accent-blue/70' : ''}`}>
       <button
         type="button"
         onClick={onToggle}
@@ -346,7 +245,7 @@ export const SpellcastingSection: React.FC<SpellcastingSectionProps> = ({
                   key={option.classSlug}
                   type="button"
                   onClick={() => setChoosingClass(option.classSlug)}
-                  className="px-3 py-1 bg-theme-tertiary hover:bg-theme-quaternary border border-theme-border rounded text-sm text-theme-primary transition-colors"
+                  className="px-3 py-1 bg-theme-tertiary hover:bg-theme-quaternary rounded text-sm text-theme-primary transition-colors"
                   title="Choose the spells this character knows or has prepared"
                 >
                   {choiceOptions.length > 1 ? `Choose ${option.className} spells` : 'Choose spells'}
@@ -359,7 +258,7 @@ export const SpellcastingSection: React.FC<SpellcastingSectionProps> = ({
               {castingStats.map(item => (
                 <div
                   key={item.classSlug}
-                  className="flex items-center justify-between gap-3 p-2 rounded-lg bg-theme-quaternary/40 border border-theme-border/40"
+                  className="flex items-center justify-between gap-3 p-2 rounded-lg bg-theme-tertiary"
                 >
                   <div>
                     <div className="font-semibold text-theme-primary">{item.className} {item.classLevel}</div>
@@ -384,19 +283,19 @@ export const SpellcastingSection: React.FC<SpellcastingSectionProps> = ({
             </div>
           ) : (
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-sm max-w-2xl">
-            <div className="flex flex-col items-start p-2 rounded-lg bg-theme-quaternary/40 border border-theme-border/40">
+            <div className="flex flex-col items-start p-2 rounded-lg bg-theme-tertiary">
               <span className="text-[11px] uppercase tracking-wide text-theme-muted">Ability</span>
               <span className="text-base font-bold text-theme-primary">{character.spellcasting.ability}</span>
             </div>
-            <div className="flex flex-col items-start p-2 rounded-lg bg-theme-quaternary/40 border border-theme-border/40">
+            <div className="flex flex-col items-start p-2 rounded-lg bg-theme-tertiary">
               <span className="text-[11px] uppercase tracking-wide text-theme-muted">Modifier</span>
               <span className="text-base font-bold text-accent-yellow-light">{spellModifier(character.spellcasting.ability)}</span>
             </div>
-            <div className="flex flex-col items-start p-2 rounded-lg bg-theme-quaternary/40 border border-theme-border/40">
+            <div className="flex flex-col items-start p-2 rounded-lg bg-theme-tertiary">
               <span className="text-[11px] uppercase tracking-wide text-theme-muted">Save DC</span>
               <span className="text-base font-bold text-accent-yellow-light">{character.spellcasting.spellSaveDC}</span>
             </div>
-            <div className="flex flex-col items-start p-2 rounded-lg bg-theme-quaternary/40 border border-theme-border/40">
+            <div className="flex flex-col items-start p-2 rounded-lg bg-theme-tertiary">
               <span className="text-[11px] uppercase tracking-wide text-theme-muted">Attack</span>
               <span className="text-base font-bold text-accent-yellow-light">+{character.spellcasting.spellAttackBonus}</span>
             </div>
@@ -472,7 +371,7 @@ export const SpellcastingSection: React.FC<SpellcastingSectionProps> = ({
             onChange={event => setQuery(event.target.value)}
             placeholder="Find a spell"
             aria-label="Find a spell"
-            className="w-full sm:max-w-xs px-3 py-1.5 rounded-lg bg-theme-tertiary border border-theme-border text-sm text-theme-primary placeholder:text-theme-muted"
+            className="w-full sm:max-w-xs px-3 py-1.5 rounded-lg bg-theme-tertiary text-sm text-theme-primary placeholder:text-theme-muted"
           />
           <SpellFilterSelect
             spells={entries.map(entry => entry.spell)}

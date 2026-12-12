@@ -1,4 +1,5 @@
 import type { Character, SkillName } from '../types/dnd';
+import { jackOfAllTradesBonus } from './sheetStats';
 
 /** How trained a character is in one skill. */
 export type SkillTraining = 'none' | 'proficient' | 'expertise';
@@ -29,7 +30,13 @@ export function withSkillTraining(character: Character, skill: SkillName, traini
   const entry = character.skills?.[skill];
   if (!entry) return character;
 
-  const delta = (MULTIPLE[training] - MULTIPLE[skillTraining(character, skill)]) * (character.proficiencyBonus ?? 0);
+  const current = skillTraining(character, skill);
+  const jack = jackOfAllTradesBonus(character);
+  const wasTrained = MULTIPLE[current] > 0;
+  const willTrain = MULTIPLE[training] > 0;
+  let delta = (MULTIPLE[training] - MULTIPLE[current]) * (character.proficiencyBonus ?? 0);
+  if (!wasTrained && willTrain) delta -= jack;
+  if (wasTrained && !willTrain) delta += jack;
   const expertiseSkills = (character.expertiseSkills ?? []).filter(name => name !== skill);
   if (training === 'expertise') expertiseSkills.push(skill);
 

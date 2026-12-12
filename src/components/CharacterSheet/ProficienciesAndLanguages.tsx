@@ -55,19 +55,17 @@ export const ProficienciesAndLanguages: React.FC<ProficienciesAndLanguagesProps>
   };
 
   return (
-    <div className="bg-emerald-900 rounded-xl shadow-lg border-l-4 border-yellow-500 p-4">
-      <h3 className="text-lg font-bold text-accent-yellow-light mb-4">Proficiencies & Languages</h3>
-
+    <div>
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {/* Armor Proficiencies */}
         <div className="space-y-2">
-          <div className="flex items-center gap-2 text-emerald-300">
+          <div className="flex items-center gap-2 text-theme-muted">
             <Shield className="w-4 h-4" />
             <span className="text-sm font-semibold">Armor</span>
           </div>
           <div className="flex flex-wrap gap-2">
             {armorProficiencies.map((proficiency, index) => (
-              <span key={index} className="px-2 py-1 bg-blue-700 text-theme-primary text-xs rounded">
+              <span key={index} className="px-2 py-1 bg-theme-tertiary text-theme-primary text-xs rounded">
                 {proficiency}
               </span>
             ))}
@@ -76,13 +74,13 @@ export const ProficienciesAndLanguages: React.FC<ProficienciesAndLanguagesProps>
 
         {/* Weapon Proficiencies */}
         <div className="space-y-2">
-          <div className="flex items-center gap-2 text-emerald-300">
+          <div className="flex items-center gap-2 text-theme-muted">
             <Sword className="w-4 h-4" />
             <span className="text-sm font-semibold">Weapons</span>
           </div>
           <div className="flex flex-wrap gap-2">
             {weaponProficiencies.map((proficiency, index) => (
-              <span key={index} className="px-2 py-1 bg-blue-700 text-theme-primary text-xs rounded">
+              <span key={index} className="px-2 py-1 bg-theme-tertiary text-theme-primary text-xs rounded">
                 {proficiency}
               </span>
             ))}
@@ -91,7 +89,7 @@ export const ProficienciesAndLanguages: React.FC<ProficienciesAndLanguagesProps>
 
         {/* Tool Proficiencies */}
         <div className="space-y-2">
-          <div className="flex items-center gap-2 text-emerald-300">
+          <div className="flex items-center gap-2 text-theme-muted">
             <Hammer className="w-4 h-4" />
             <span className="text-sm font-semibold">Tools</span>
           </div>
@@ -100,7 +98,7 @@ export const ProficienciesAndLanguages: React.FC<ProficienciesAndLanguagesProps>
               <button
                 key={index}
                 type="button"
-                className="px-2 py-1 bg-blue-700 text-theme-primary text-xs rounded"
+                className="px-2 py-1 bg-theme-tertiary text-theme-primary text-xs rounded"
                 title={hasToolExpertise(character) ? 'Tool Expertise: rolls 1d20 plus double your proficiency bonus. Add the ability modifier for this check.' : 'Rolls 1d20 plus your proficiency bonus. Add the ability modifier for this check.'}
                 onClick={() => rollDice(createSkillRoll(proficiency, toolBonus))}
               >
@@ -112,7 +110,7 @@ export const ProficienciesAndLanguages: React.FC<ProficienciesAndLanguagesProps>
 
         {/* Languages */}
         <div className="space-y-2">
-          <div className="flex items-center gap-2 text-emerald-300">
+          <div className="flex items-center gap-2 text-theme-muted">
             <Languages className="w-4 h-4" />
             <span className="text-sm font-semibold">Languages</span>
           </div>
@@ -120,7 +118,7 @@ export const ProficienciesAndLanguages: React.FC<ProficienciesAndLanguagesProps>
             {languages.map((language, index) => (
               <span
                 key={index}
-                className="px-2 py-1 bg-accent-green-dark text-theme-primary text-xs rounded cursor-help"
+                className="px-2 py-1 bg-theme-tertiary text-theme-primary text-xs rounded cursor-help"
                 title={getLanguageDescription(language)}
               >
                 {language}

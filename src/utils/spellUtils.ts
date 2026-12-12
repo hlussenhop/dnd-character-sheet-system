@@ -1,6 +1,6 @@
 // Spell management utilities for character creation and campaign play
 import { SpellcastingType, Class, Character, SpellSelectionData } from '../types/dnd';
-import { getCantripsByClass, getLeveledSpellsByClass, loadClasses, AppSpell, SPELLS_KNOWN_BY_CLASS } from '../services/dataService';
+import { getCantripsByClass, getLeveledSpellsByClass, loadClasses, AppSpell, SPELLS_KNOWN_BY_CLASS, PROFICIENCY_BONUSES } from '../services/dataService';
 import { SPELL_SLOT_TABLES, slotsForClass } from '../data/spellSlots';
 import { SPELL_LEARNING_RULES } from '../data/spellLearning';
 import spellcastingTypesData from '../data/spellcastingTypes.json';
@@ -41,13 +41,12 @@ export function isSpellcaster(classSlug: string): boolean {
  *
  * **Formula**: `8 + spellcasting ability modifier + proficiency bonus`
  *
- * **Note**: This function uses LEVEL_1_PROFICIENCY_BONUS (+2) as a constant.
- * For higher-level characters, the caller should recalculate with the appropriate
- * proficiency bonus for their level.
+ * Pass the character's proficiency bonus. When it is omitted, the level 1 bonus (+2) is used.
  *
  * @param abilities - Object mapping ability names to scores (e.g., { INT: 16, WIS: 14, ... })
  * @param spellcastingAbility - The ability used for spellcasting (e.g., 'INT' for Wizard,
  *                               'WIS' for Cleric, 'CHA' for Sorcerer)
+ * @param proficiencyBonus - Proficiency bonus for the character's level
  *
  * @returns The spell save DC value (typically ranges from 10-19 for level 1, higher at higher levels)
  *
@@ -62,9 +61,13 @@ export function isSpellcaster(classSlug: string): boolean {
  * // Returns: 14  (8 + 4 + 2)
  * ```
  */
-export function calculateSpellSaveDC(abilities: Record<string, number>, spellcastingAbility: string): number {
+export function calculateSpellSaveDC(
+  abilities: Record<string, number>,
+  spellcastingAbility: string,
+  proficiencyBonus = LEVEL_1_PROFICIENCY_BONUS,
+): number {
   const modifier = Math.floor((abilities[spellcastingAbility] - ABILITY_SCORE_BASE) / ABILITY_MODIFIER_DIVISOR);
-  return SPELL_SAVE_DC_BASE + modifier + LEVEL_1_PROFICIENCY_BONUS;
+  return SPELL_SAVE_DC_BASE + modifier + proficiencyBonus;
 }
 
 /**
@@ -78,13 +81,12 @@ export function calculateSpellSaveDC(abilities: Record<string, number>, spellcas
  *
  * **Attack Roll**: `d20 + spell attack bonus` vs target's AC
  *
- * **Note**: This function uses LEVEL_1_PROFICIENCY_BONUS (+2) as a constant.
- * For higher-level characters, the caller should recalculate with the appropriate
- * proficiency bonus for their level.
+ * Pass the character's proficiency bonus. When it is omitted, the level 1 bonus (+2) is used.
  *
  * @param abilities - Object mapping ability names to scores (e.g., { INT: 16, WIS: 14, ... })
  * @param spellcastingAbility - The ability used for spellcasting (e.g., 'INT' for Wizard,
  *                               'WIS' for Cleric, 'CHA' for Sorcerer)
+ * @param proficiencyBonus - Proficiency bonus for the character's level
  *
  * @returns The spell attack bonus value (typically ranges from +2 to +11 for level 1, higher at higher levels)
  *
@@ -101,9 +103,13 @@ export function calculateSpellSaveDC(abilities: Record<string, number>, spellcas
  * // When casting Eldritch Blast: rolls d20 + 6 to hit
  * ```
  */
-export function calculateSpellAttackBonus(abilities: Record<string, number>, spellcastingAbility: string): number {
+export function calculateSpellAttackBonus(
+  abilities: Record<string, number>,
+  spellcastingAbility: string,
+  proficiencyBonus = LEVEL_1_PROFICIENCY_BONUS,
+): number {
   const modifier = Math.floor((abilities[spellcastingAbility] - ABILITY_SCORE_BASE) / ABILITY_MODIFIER_DIVISOR);
-  return modifier + LEVEL_1_PROFICIENCY_BONUS;
+  return modifier + proficiencyBonus;
 }
 
 /**
@@ -526,14 +532,15 @@ export function migrateSpellSelectionToCharacter(
 
   const spellcasting = classData.spellcasting;
   const learningRules = SPELL_LEARNING_RULES[classData.slug];
+  const proficiencyBonus = PROFICIENCY_BONUSES[characterLevel - 1] ?? LEVEL_1_PROFICIENCY_BONUS;
 
   // 2024 paladin and ranger have slots at level 1. The shared table does not.
   const spellSlots = slotsForClass(classData.slug, characterLevel, resolvedEdition) || spellcasting.spellSlots;
 
   const baseSpellcasting = {
     ability: spellcasting.ability,
-    spellSaveDC: calculateSpellSaveDC(abilities, spellcasting.ability),
-    spellAttackBonus: calculateSpellAttackBonus(abilities, spellcasting.ability),
+    spellSaveDC: calculateSpellSaveDC(abilities, spellcasting.ability, proficiencyBonus),
+    spellAttackBonus: calculateSpellAttackBonus(abilities, spellcasting.ability, proficiencyBonus),
     cantripsKnown: spellSelection.selectedCantrips,
     spellSlots: [...spellSlots],
     usedSpellSlots: new Array(spellSlots.length).fill(0),

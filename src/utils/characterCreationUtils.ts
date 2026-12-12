@@ -1,5 +1,5 @@
 import { CharacterCreationData, Character, AbilityName, SkillName } from '../types/dnd';
-import { findSpeciesBySlug, loadClasses, getBackground, PROFICIENCY_BONUSES, getModifier, SKILL_TO_ABILITY, ALL_SKILLS, getHitDieForClass, resolveFeatSlug } from '../services/dataService';
+import { findSpeciesBySlug, getBackground, PROFICIENCY_BONUSES, getModifier, SKILL_TO_ABILITY, ALL_SKILLS, getHitDieForClass, resolveFeatSlug } from '../services/dataService';
 import { backgroundFeatSlug, grantedBackgroundSkills, grantedBackgroundTools, toSkillName } from './backgroundUtils';
 import { migrateSpellSelectionToCharacter } from '../utils/spellUtils';
 import { addStartingGear, matchBackgroundGear } from '../utils/equipmentMatching';
@@ -17,6 +17,9 @@ import { applyFeatAbilityIncreases, resolveFeatGrants } from './featGrantUtils';
 import { applyOptionalFeatureGrants, getOptionalFeature, resolveOptionalFeatureSlug } from './optionalFeatures';
 import { recordedClassFeatureNames } from '../data/classProgression';
 import { apply2024ResourceScales, getClassProgression } from './levelUpUtils';
+import { findClassData } from './multiclass';
+import { calculateHPForLevel } from './highLevelCreationUtils';
+import { jackOfAllTradesBonus } from './sheetStats';
 import { applySubclassProficiencies, ensureArtificerResources, subclassGrantedSpells } from './artificer';
 
 /**
@@ -62,7 +65,7 @@ const knownLanguagesFor = (
  */
 export const calculateCharacterStats = (data: CharacterCreationData): Character => {
   const speciesData = findSpeciesBySlug(data.speciesSlug);
-  const classData = loadClasses().find(c => c.slug === data.classSlug);
+  const classData = findClassData(data.classSlug, data.edition);
   const backgroundData = getBackground(data.background);
 
   log.debug('Character creation data lookup', {
@@ -164,25 +167,15 @@ export const calculateCharacterStats = (data: CharacterCreationData): Character 
       hitDieValue = classData.hit_die;
     }
 
-    maxHitPoints = hitDieValue + finalAbilities.CON.modifier;
+    maxHitPoints = Math.max(1, hitDieValue + finalAbilities.CON.modifier);
   } else if (data.highLevelSetup) {
 
     // Use high-level setup HP if available
     maxHitPoints = data.highLevelSetup.totalHP;
   } else {
 
-    // Fallback: Multi-level calculation using average HP
-    const conModifier = finalAbilities.CON.modifier;
-    const hitDie = classData.hit_die;
-
-    // Level 1: Full hit die + CON
-    let totalHP = hitDie + conModifier;
-
-    // Levels 2+: Average HP per level + CON
-    const avgHPPerLevel = Math.floor(hitDie / 2) + 1 + conModifier;
-    totalHP += avgHPPerLevel * (level - 1);
-
-    maxHitPoints = totalHP;
+    // Average hit points, with the book's minimum of 1 from each level
+    maxHitPoints = calculateHPForLevel(`d${classData.hit_die}`, level, finalAbilities.CON.modifier).totalHP;
   }
 
 
@@ -199,6 +192,11 @@ export const calculateCharacterStats = (data: CharacterCreationData): Character 
     ...speciesGrants.skills,
   ];
 
+  const jackOfAllTrades = jackOfAllTradesBonus({
+    classSlug: data.classSlug,
+    level,
+    proficiencyBonus: pb,
+  } as Character);
   const finalSkills: Character['skills'] = {} as Character['skills'];
   ALL_SKILLS.forEach((skillName) => {
     const ability = SKILL_TO_ABILITY[skillName];
@@ -206,10 +204,12 @@ export const calculateCharacterStats = (data: CharacterCreationData): Character 
     const isProficient = allProficientSkills.includes(skillName);
     const hasExpertise = data.expertiseSkills?.includes(skillName) || speciesGrants.expertise.includes(skillName);
 
-    // Expertise applies 2x proficiency bonus
+    // Expertise applies 2x proficiency bonus. An untrained skill gets half proficiency for Jack of All Trades.
     let skillBonus = 0;
     if (isProficient) {
       skillBonus = hasExpertise ? (pb * 2) : pb;
+    } else {
+      skillBonus = jackOfAllTrades;
     }
 
 
@@ -344,7 +344,10 @@ export const calculateCharacterStats = (data: CharacterCreationData): Character 
   const armorClass = Math.max(BASE_ARMOR_CLASS + finalAbilities.DEX.modifier, naturalAC ?? 0) + speciesGrants.acBonus;
 
   // 7. Calculate Initiative
-  const initiative = finalAbilities.DEX.modifier + (speciesGrants.initiativeProficiency ? pb : 0) + speciesGrants.initiativeBonus;
+  // 2014 Jack of All Trades adds half proficiency to every ability check, including initiative.
+  // 2024 limits it to skill checks the bard is not proficient in.
+  const initiativeJack = data.edition === '2014' && !speciesGrants.initiativeProficiency ? jackOfAllTrades : 0;
+  const initiative = finalAbilities.DEX.modifier + (speciesGrants.initiativeProficiency ? pb : 0) + speciesGrants.initiativeBonus + initiativeJack;
 
   // 8. Load Features and Traits
   const progression = getClassProgression(classData.slug, data.edition);

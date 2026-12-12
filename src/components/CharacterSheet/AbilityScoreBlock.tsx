@@ -90,10 +90,10 @@ export const AbilityScoreBlock: React.FC<AbilityScoreBlockProps> = ({
             <span className="text-xs font-bold text-theme-muted uppercase mb-1 font-eb-garamond">{name}</span>
            <div className="relative w-16 h-16">
              {/* Outer circle */}
-              <div className="absolute inset-0 rounded-full border-[3px] border-gray-800 flex items-center justify-center bg-[#fcf6e3] group-hover:border-red-500 transition-all" />
+              <div className="absolute inset-0 rounded-full flex items-center justify-center bg-theme-tertiary group-hover:bg-theme-quaternary transition-all" />
             {/* Score */}
             <div className="absolute inset-0 flex items-center justify-center">
-               <span className="font-eb-garamond text-2xl font-bold text-gray-900">
+               <span className="font-eb-garamond text-2xl font-bold text-theme-primary">
                  {ability.score}
                  {equipmentBonus > 0 && (
                    <span className="text-xs text-green-600 ml-1">+{equipmentBonus}</span>

@@ -210,7 +210,7 @@ export const equipStartingGear = (character: Character): Character => {
   const weapon = shield ? oneHanded ?? weapons.find(({ eq }) => !isTwoHanded(eq)) : melee[0] ?? weapons[0];
 
   const worn = new Set([armor?.row, shield?.row, weapon?.row].filter(Boolean));
-  if (worn.size === 0) return character;
+  if (worn.size === 0) return { ...character, armorClass: recalculateAC(character) };
   const equippedWeapons = [weapon?.eq.slug, shield?.eq.slug].filter((slug): slug is string => Boolean(slug));
   const next: Character = {
     ...character,

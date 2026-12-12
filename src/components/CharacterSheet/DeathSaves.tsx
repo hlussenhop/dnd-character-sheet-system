@@ -42,7 +42,7 @@ export const DeathSaves: React.FC<DeathSavesProps> = ({
   const borderClass = isPaperSheet ? 'border-[#1e140a]/20' : 'border-theme-secondary';
   const textSecondaryClass = isPaperSheet ? 'text-[#3d2817]' : 'text-theme-tertiary';
   const hoverTextClass = isPaperSheet ? 'hover:text-[#8b4513]' : 'hover:text-theme-primary';
-  const emptyBorderClass = isPaperSheet ? 'border-[#3d2817]' : 'border-theme-muted';
+  const emptyBorderClass = isPaperSheet ? 'border-[#3d2817]' : 'border-theme-primary';
 
   const toggleSuccess = (index: number) => {
     const current = character.deathSaves || { successes: 0, failures: 0 };
@@ -71,7 +71,7 @@ export const DeathSaves: React.FC<DeathSavesProps> = ({
   };
 
   return (
-    <div className={`${bgClass} border ${borderClass} rounded-sm p-3`}>
+    <div className={`${bgClass} ${isPaperSheet ? `border ${borderClass}` : ''} ${isPaperSheet ? 'rounded-sm' : 'rounded-lg'} p-3`}>
       <div className="flex items-center justify-between mb-3">
         <h3 className={`text-xs font-cinzel font-bold ${textSecondaryClass} uppercase tracking-wider flex items-center gap-1`}>
           <Heart className="w-3 h-3" />

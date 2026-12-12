@@ -88,8 +88,8 @@ export const AttunementSlots: React.FC<AttunementSlotsProps> = ({ character, onU
 
   return (
     <div className="space-y-4">
-      <h3 className="text-lg font-bold text-accent-yellow-light flex items-center gap-2">
-        <Sparkles className="w-5 h-5" />
+      <h3 className="text-sm font-bold text-theme-muted uppercase tracking-wider font-cinzel flex items-center justify-center gap-2">
+        <Sparkles className="w-4 h-4 text-accent-yellow" />
         Attunement
       </h3>
 
@@ -102,10 +102,10 @@ export const AttunementSlots: React.FC<AttunementSlotsProps> = ({ character, onU
         {Array.from({ length: maxSlots }, (_, slot) => (
           <div
             key={slot}
-            className={`w-8 h-8 rounded-full border-2 flex items-center justify-center ${
+            className={`w-8 h-8 rounded-full flex items-center justify-center ${
               slot < usedSlots
-                ? 'bg-accent-yellow border-yellow-400 text-cyan-900'
-                : 'bg-theme-tertiary border-theme-primary text-theme-disabled'
+                ? 'bg-accent-yellow border-2 border-yellow-400 text-cyan-900'
+                : 'bg-theme-tertiary text-theme-disabled'
             }`}
           >
             {slot < usedSlots ? <Star className="w-4 h-4 fill-current" /> : <span className="text-xs font-bold">{slot + 1}</span>}
@@ -118,7 +118,7 @@ export const AttunementSlots: React.FC<AttunementSlotsProps> = ({ character, onU
       {rows.length > 0 ? (
         <div className="space-y-1">
           {rows.map(row => (
-            <div key={row.key} className="flex items-center gap-2 p-2 bg-theme-secondary/50 rounded">
+            <div key={row.key} className="flex items-center gap-2 p-2 bg-theme-tertiary/50 rounded">
               <Star className={`w-4 h-4 shrink-0 ${row.attuned ? 'text-accent-yellow-light fill-current' : 'text-theme-disabled'}`} />
               {row.magicItemSlug ? (
                 <button

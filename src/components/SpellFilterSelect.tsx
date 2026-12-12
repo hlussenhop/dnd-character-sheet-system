@@ -30,7 +30,7 @@ export const SpellFilterSelect: React.FC<SpellFilterSelectProps> = ({
       aria-label="Filter spells"
       value={value}
       onChange={event => onChange(event.target.value)}
-      className="min-w-[11rem] cursor-pointer appearance-none rounded-lg border border-theme-border bg-theme-tertiary py-2 pl-3 pr-10 text-sm text-theme-primary"
+      className="min-w-[11rem] cursor-pointer appearance-none rounded-lg bg-theme-tertiary py-2 pl-3 pr-10 text-sm text-theme-primary"
       style={{
         backgroundImage: chevron,
         backgroundRepeat: 'no-repeat',
